@@ -1,0 +1,205 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath(uid) {
+      return /databases/$(database)/documents/members/$(uid);
+    }
+
+    function mainPath() {
+      return /databases/$(database)/documents/school/main;
+    }
+
+    function hasMember() {
+      return signedIn() && exists(memberPath(request.auth.uid));
+    }
+
+    function member() {
+      return get(memberPath(request.auth.uid)).data;
+    }
+
+    function activeMember() {
+      return hasMember() && member().off != true;
+    }
+
+    function isAdmin() {
+      return activeMember() && member().role == 'admin';
+    }
+
+    function isAdminAfterSetup() {
+      return signedIn() &&
+        getAfter(memberPath(request.auth.uid)).data.role == 'admin' &&
+        getAfter(memberPath(request.auth.uid)).data.off != true;
+    }
+
+    function canManageClass(classId) {
+      return isAdmin() || (activeMember() && member().role == 'leader' && member().classId == classId);
+    }
+
+    function validMember(data) {
+      return data.keys().hasAll(['username', 'name', 'role', 'classId', 'birth', 'photo', 'off']) &&
+        data.keys().hasOnly(['username', 'name', 'role', 'classId', 'birth', 'photo', 'off']) &&
+        data.username is string && data.username.size() >= 3 && data.username.size() <= 20 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.role in ['admin', 'leader', 'servant'] && data.classId is string &&
+        (data.role == 'admin' ? data.classId == '' : data.classId.size() > 0) &&
+        data.birth is string && data.photo is string && data.photo.size() <= 250000 &&
+        data.off is bool;
+    }
+
+    function validPerson(data) {
+      return data.keys().hasAll(['classId', 'name', 'kind', 'photo']) &&
+        data.keys().hasOnly(['classId', 'name', 'kind', 'photo', 'archived', 'classHistory']) &&
+        data.classId is string && data.classId.size() > 0 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.kind in ['m', 's'] &&
+        data.get('photo', '') is string && data.get('photo', '').size() <= 250000 &&
+        (!data.keys().hasAny(['archived']) || data.archived is bool) &&
+        (!data.keys().hasAny(['classHistory']) || (data.classHistory is list && data.classHistory.size() <= 50));
+    }
+
+    function validPrivatePerson(data) {
+      return data.keys().hasAll(['classId', 'phone', 'birth']) &&
+        data.keys().hasOnly(['classId', 'phone', 'birth']) &&
+        data.classId is string && data.classId.size() > 0 &&
+        data.phone is string && data.phone.size() <= 20 &&
+        data.birth is string && (data.birth == '' || data.birth.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+
+    function validAttendance(recordId, data) {
+      return data.keys().hasAll(['date', 'classId', 'marks']) &&
+        data.keys().hasOnly(['date', 'classId', 'marks', 'closed']) &&
+        data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.classId is string && data.classId.size() > 0 &&
+        recordId == data.date + '_' + data.classId &&
+        data.marks is map && data.marks.size() <= 500 &&
+        data.marks.values().hasOnly(['p', 'a', 'e', '']) &&
+        data.get('closed', false) is bool;
+    }
+
+    match /meta/status {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAdminAfterSetup() &&
+        getAfter(mainPath()).data.createdBy == request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /school/main {
+      allow get: if activeMember();
+      allow list: if false;
+      allow create: if signedIn() && !exists(mainPath()) &&
+        isAdminAfterSetup() &&
+        request.resource.data.createdBy == request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /members/{uid} {
+      allow get: if signedIn() && (
+        uid == request.auth.uid ||
+        (activeMember() && (isAdmin() || resource.data.classId == member().classId))
+      );
+      allow list: if activeMember() && (
+        isAdmin() || resource.data.classId == member().classId
+      );
+      allow create: if validMember(request.resource.data) && (isAdmin() || (
+        signedIn() && uid == request.auth.uid &&
+        request.resource.data.role == 'admin' &&
+        !exists(mainPath()) &&
+        getAfter(mainPath()).data.createdBy == request.auth.uid
+      ));
+      allow update: if validMember(request.resource.data) && (isAdmin() || (
+        activeMember() && uid == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'birth', 'photo'])
+      ));
+      allow delete: if isAdmin();
+    }
+
+    match /people/{personId} {
+      allow get, list: if activeMember() && (
+        isAdmin() || (
+          resource.data.classId == member().classId &&
+          resource.data.keys().hasOnly(['classId', 'name', 'kind', 'photo', 'archived', 'classHistory'])
+        )
+      );
+      allow create: if validPerson(request.resource.data) && activeMember() && (
+        isAdmin() || (canManageClass(request.resource.data.classId) && request.resource.data.classId == member().classId)
+      );
+      allow update: if validPerson(request.resource.data) && activeMember() && (
+        isAdmin() || (canManageClass(resource.data.classId) && request.resource.data.classId == resource.data.classId)
+      );
+      allow delete: if activeMember() && (
+        isAdmin() || (member().role == 'leader' && resource.data.classId == member().classId)
+      );
+    }
+
+    match /privatePeople/{personId} {
+      allow get, list: if activeMember() && canManageClass(resource.data.classId);
+      allow create: if activeMember() && validPrivatePerson(request.resource.data) && canManageClass(request.resource.data.classId);
+      allow update: if activeMember() && validPrivatePerson(request.resource.data) &&
+        (isAdmin() || (
+          member().role == 'leader' &&
+          member().classId == resource.data.classId &&
+          request.resource.data.classId == resource.data.classId
+        ));
+      allow delete: if activeMember() && canManageClass(resource.data.classId);
+    }
+
+    match /attendance/{recordId} {
+      allow get, list: if activeMember() && (
+        isAdmin() || resource.data.classId == member().classId
+      );
+      allow create: if activeMember() && validAttendance(recordId, request.resource.data) &&
+        canManageClass(request.resource.data.classId) &&
+        (isAdmin() || request.resource.data.get('closed', false) != true) &&
+        (isAdmin() || request.resource.data.classId == member().classId);
+      allow update: if activeMember() && validAttendance(recordId, request.resource.data) &&
+        resource.data.classId == request.resource.data.classId &&
+        (isAdmin() || (canManageClass(resource.data.classId) && resource.data.get('closed', false) != true));
+      allow delete: if isAdmin();
+    }
+
+    match /attendanceAudit/{eventId} {
+      allow get, list: if isAdmin();
+      allow create: if activeMember() && canManageClass(request.resource.data.classId) &&
+        request.resource.data.keys().hasAll(['date', 'classId', 'actorUid', 'action', 'changes', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['date', 'classId', 'actorUid', 'action', 'changes', 'createdAt']) &&
+        request.resource.data.actorUid == request.auth.uid &&
+        request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        request.resource.data.classId is string && request.resource.data.action in ['mark', 'finalize', 'reopen'] &&
+        request.resource.data.changes is list && request.resource.data.changes.size() <= 500 &&
+        request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /absenceFollowups/{followupId} {
+      allow get, list: if activeMember() && canManageClass(resource.data.classId);
+      allow create: if activeMember() &&
+        request.resource.data.keys().hasAll(['personId', 'classId', 'status', 'note', 'assignedTo', 'dueDate', 'updatedBy', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['personId', 'classId', 'status', 'note', 'assignedTo', 'dueDate', 'updatedBy', 'updatedAt']) &&
+        request.resource.data.personId is string && request.resource.data.classId is string &&
+        followupId == request.resource.data.classId + '_' + request.resource.data.personId &&
+        canManageClass(request.resource.data.classId) && request.resource.data.status in ['pending', 'contacted', 'no_answer', 'resolved'] &&
+        request.resource.data.note is string && request.resource.data.note.size() <= 240 &&
+        request.resource.data.assignedTo is string && request.resource.data.assignedTo.size() <= 20 &&
+        request.resource.data.dueDate is string && (request.resource.data.dueDate == '' || request.resource.data.dueDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')) &&
+        request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+      allow update: if activeMember() && canManageClass(resource.data.classId) &&
+        request.resource.data.classId == resource.data.classId &&
+        request.resource.data.personId == resource.data.personId &&
+        request.resource.data.keys().hasAll(['personId', 'classId', 'status', 'note', 'assignedTo', 'dueDate', 'updatedBy', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['personId', 'classId', 'status', 'note', 'assignedTo', 'dueDate', 'updatedBy', 'updatedAt']) &&
+        request.resource.data.status in ['pending', 'contacted', 'no_answer', 'resolved'] &&
+        request.resource.data.note is string && request.resource.data.note.size() <= 240 &&
+        request.resource.data.assignedTo is string && request.resource.data.assignedTo.size() <= 20 &&
+        request.resource.data.dueDate is string && (request.resource.data.dueDate == '' || request.resource.data.dueDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')) &&
+        request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+      allow delete: if activeMember() && canManageClass(resource.data.classId);
+    }
+  }
+}
