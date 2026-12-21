@@ -69,13 +69,6 @@ export async function loginCloud(identifier, password) {
 }
 
 async function finishCloudLogin(credential) {
-  if (!credential.user.email?.endsWith('.invalid') && !credential.user.emailVerified) {
-    await sendEmailVerification(credential.user).catch(() => {});
-    await signOut(auth);
-    const error = new Error('Email verification required.');
-    error.code = 'auth/email-not-verified';
-    throw error;
-  }
   const profile = await getCloudMember(credential.user.uid);
   if (!profile || profile.off) {
     await signOut(auth);
@@ -131,6 +124,14 @@ export async function requestCloudEmailChange(email) {
   await verifyBeforeUpdateEmail(user, email.trim().toLowerCase());
 }
 
+export async function resendCloudVerificationEmail() {
+  const user = auth.currentUser;
+  if (!user?.email) throw new Error('Sign in before sending an email verification link.');
+  if (user.emailVerified) return false;
+  await sendEmailVerification(user);
+  return true;
+}
+
 export async function setupCloudAdmin({ name, username, email, password, blankData }) {
   const credential = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
   const profile = {
@@ -159,16 +160,9 @@ export async function setupCloudAdmin({ name, username, email, password, blankDa
     throw error;
   }
 
-  try { await sendEmailVerification(credential.user); }
-  catch (cause) {
-    await signOut(auth);
-    const error = new Error('Could not send the administrator verification email.');
-    error.code = 'auth/email-verification-send-failed';
-    error.cause = cause;
-    throw error;
-  }
-  await signOut(auth);
-  return { uid: credential.user.uid, profile: { ...profile, authId: credential.user.uid }, verificationSent: true };
+  let verificationSent = true;
+  try { await sendEmailVerification(credential.user); } catch { verificationSent = false; }
+  return { uid: credential.user.uid, profile: { ...profile, authId: credential.user.uid }, verificationSent };
 }
 
 export async function createCloudMember({ name, username, email, password, role, classId }) {

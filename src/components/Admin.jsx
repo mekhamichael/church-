@@ -68,7 +68,11 @@ export default function Admin({ params, open }) {
     const created = await A.makeUser({ ...nu, name: nu.name.trim(), username: un, classId });
     if (!created) return setMsg('تعذر إنشاء الحساب. تحقق من الاتصال أو أن اسم المستخدم غير مستخدم.');
     setNu({ name: '', username: '', email: '', password: '', role: 'servant', classId: '' });
-    setMsg(cloudEnabled && created.verificationSent === false ? 'تم إنشاء الحساب لكن تعذر إرسال رسالة التأكيد. أرسلها مجددًا من تسجيل الدخول.' : 'تمت الإضافة. أرسلنا رسالة تأكيد البريد للمستخدم.');
+    setMsg(!cloudEnabled
+      ? 'تمت الإضافة.'
+      : created.verificationSent === false
+        ? 'تم إنشاء الحساب ويمكنه الدخول الآن، لكن تعذر إرسال رسالة التأكيد الاختيارية.'
+        : 'تمت الإضافة. يستطيع المستخدم الدخول بالبريد وكلمة المرور مباشرة.');
   };
   const addClass = async () => {
     const name = cn.trim();

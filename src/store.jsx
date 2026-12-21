@@ -21,6 +21,7 @@ import {
   saveCloudFollowup,
   requestCloudEmailChange,
   requestCloudPasswordReset,
+  resendCloudVerificationEmail,
   saveCloudPerson,
   setupCloudAdmin,
   signOut,
@@ -343,20 +344,14 @@ export function AppProvider({ children }) {
 
   const setupAdmin = async (form) => {
     if (cloudEnabled) {
-      let result;
-      try { result = await setupCloudAdmin({ ...form, blankData: blank() }); }
-      catch (error) {
-        if (error?.code === 'auth/email-verification-send-failed') setCloudInitialized(true);
-        throw error;
-      }
-      if (result.verificationSent) { setCloudInitialized(true); return { verificationRequired: true }; }
+      const result = await setupCloudAdmin({ ...form, blankData: blank() });
       setCloudUid(result.uid);
       setCloudProfile(result.profile);
       setCloudInitialized(true);
       setSession(form.username);
       setData((d) => ({ ...d, users: { ...d.users, [form.username]: result.profile } }));
       try { sessionStorage.setItem(SKEY, form.username); } catch { /* ignore */ }
-      return { verificationRequired: false };
+      return { verificationSent: result.verificationSent };
     }
     await makeUser({ ...form, role: 'admin' });
     setSession(form.username);
@@ -408,6 +403,11 @@ export function AppProvider({ children }) {
     await requestCloudEmailChange(email);
   };
 
+  const sendVerificationEmail = async () => {
+    if (!cloudEnabled) throw new Error('Firebase email verification is unavailable in local mode.');
+    return run(() => resendCloudVerificationEmail());
+  };
+
   const logout = useCallback(() => {
     setSession(null);
     setCloudProfile(null);
@@ -423,7 +423,7 @@ export function AppProvider({ children }) {
       makeUser, setupAdmin, setPassword, changePassword, completeMfaLogin,
       cloudEnabled, cloudReady, cloudInitialized,
       cloudEmail: auth?.currentUser?.email || '',
-      resetPasswordByEmail, changeRecoveryEmail,
+      resetPasswordByEmail, changeRecoveryEmail, sendVerificationEmail,
       ...A,
     }}>
       {children}

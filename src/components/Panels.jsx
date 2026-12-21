@@ -7,7 +7,7 @@ import { cloudTotpFactors, finishCloudTotpEnrollment, reauthenticateCloudUser, r
 
 // تعديل بيانات حساب: الصورة والميلاد (للجميع على حسابه) + الاسم والصلاحية والفصل (لأمين الخدمة)
 export function ProfileEditor({ id, onClose }) {
-  const { data, me, isAdmin, saveUser, setPassword, changePassword, changeRecoveryEmail, cloudEmail, cloudEnabled } = useApp();
+  const { data, me, isAdmin, saveUser, setPassword, changePassword, changeRecoveryEmail, sendVerificationEmail, cloudEmail, cloudEnabled } = useApp();
   const u = data.users[id];
   const [f, setF] = useState({ name: u?.name || '', role: u?.role || 'servant', classId: u?.classId || '', birth: u?.birth || '' });
   const [photo, setPhoto] = useState(undefined);
@@ -67,6 +67,12 @@ export function ProfileEditor({ id, onClose }) {
     } catch {
       setMsg('تعذر إرسال رابط التأكيد. سجّل الدخول من جديد ثم حاول مرة أخرى.');
     }
+  };
+  const sendVerification = async () => {
+    const result = await sendVerificationEmail();
+    setMsg(result === null
+      ? 'تعذر إرسال رسالة التأكيد. يمكنك استخدام الحساب الآن؛ تحقق من البريد المزعج أو إعدادات قوالب Firebase.'
+      : result ? 'أرسلنا رسالة التأكيد. تأكيد البريد اختياري للدخول.' : 'البريد الإلكتروني مؤكد بالفعل.');
   };
   const beginTotpSetup = async () => {
     if (!mfaPassword) return setMsg('اكتب كلمة المرور الحالية لتأكيد إعداد التحقق بخطوتين.');
@@ -142,7 +148,8 @@ export function ProfileEditor({ id, onClose }) {
             <div><label>البريد الإلكتروني</label><input dir="ltr" type="email" value={recoveryEmail} onChange={(e) => { setRecoveryEmail(e.target.value); setMsg(''); }} autoComplete="email" maxLength={254} required /></div>
             <button className="g" onClick={saveRecoveryEmail}>إرسال رابط التأكيد</button>
           </div>
-          <p className="note">تأكيد البريد ضروري لاستعادة كلمة المرور. لا يظهر البريد لبقية أعضاء الفصل.</p>
+          <p className="note">تسجيل الدخول لا يحتاج تأكيد البريد. تأكد من صحة البريد لأن رابط استعادة كلمة المرور سيصل إليه. لا يظهر البريد لبقية أعضاء الفصل.</p>
+          <button className="g" type="button" onClick={sendVerification}>إرسال تأكيد البريد (اختياري)</button>
           <h2 style={{ marginTop: 16 }}>التحقق بخطوتين</h2>
           <p className="note">استخدم تطبيق مصادقة مثل Google Authenticator أو Microsoft Authenticator. يجب تأكيد البريد وإعادة إدخال كلمة المرور لتغيير إعدادات العامل. احتفظ به على جهاز آمن إضافي لتجنب فقدان الدخول.</p>
           <label htmlFor="mfa-password" style={{ marginTop: 8 }}>كلمة المرور الحالية لتأكيد الإعداد</label>

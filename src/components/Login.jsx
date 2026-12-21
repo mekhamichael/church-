@@ -47,13 +47,10 @@ export default function Login() {
         if (emailError) return setMsg(emailError);
       }
       try {
-        const result = await setupAdmin({ name: f.name.trim(), username, email: f.email.trim().toLowerCase(), password: f.password });
-        if (result?.verificationRequired) setMsg('تم إنشاء الحساب. افتح رسالة تأكيد البريد ثم سجّل الدخول باستخدام البريد وكلمة المرور.');
+        await setupAdmin({ name: f.name.trim(), username, email: f.email.trim().toLowerCase(), password: f.password });
       } catch (error) {
         setMsg(error?.code === 'auth/email-already-in-use'
           ? 'هذا البريد مسجل بالفعل. استخدم تسجيل الدخول.'
-          : error?.code === 'auth/email-verification-send-failed'
-            ? 'تم إنشاء الحساب لكن تعذر إرسال التأكيد. سجّل الدخول بالبريد مرة أخرى لإعادة إرسال رسالة التأكيد.'
           : 'تعذر إنشاء الحساب. تحقق من إعداد Firebase وقواعد Firestore.');
       }
     } else {
@@ -67,9 +64,7 @@ export default function Login() {
           setMfaResolver(error.mfaResolver);
           setMsg('أدخل الرمز الحالي من تطبيق المصادقة لإكمال الدخول.');
         } else {
-          setMsg(error?.code === 'auth/email-not-verified'
-            ? 'أكد بريدك الإلكتروني من الرسالة التي أرسلناها، ثم سجّل الدخول مرة أخرى.'
-            : 'تعذر تسجيل الدخول. تحقق من البيانات أو إعداد Firebase.');
+          setMsg('تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور أو إعداد Firebase.');
         }
       }
     }
