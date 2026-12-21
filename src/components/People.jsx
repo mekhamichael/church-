@@ -11,7 +11,7 @@ function detectCsvDelimiter(text) {
     const char = text[i];
     if (char === '"' && quoted && text[i + 1] === '"') { i++; continue; }
     if (char === '"') { quoted = !quoted; continue; }
-    if (!quoted && Object.hasOwn(counts, char)) counts[char]++;
+    if (!quoted && Object.prototype.hasOwnProperty.call(counts, char)) counts[char]++;
   }
   const [delimiter, count] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
   return count ? delimiter : ',';

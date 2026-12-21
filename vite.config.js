@@ -1,7 +1,11 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import legacy from '@vitejs/plugin-legacy';
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), legacy({
+    targets: ['chrome 61'],
+    modernPolyfills: ['es.array.flat-map', 'es.object.from-entries'],
+  })],
   base: './',
   // Avoid an unreplaced Vite dev-client placeholder in environments where
   // automatic browser-console forwarding is detected.
