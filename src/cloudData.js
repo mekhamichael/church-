@@ -199,6 +199,11 @@ export async function updateCloudMember(id, patch) {
   await updateDoc(memberRef(id), update);
 }
 
+export async function deleteCloudMember(id) {
+  if (!id) throw new Error('A member ID is required to delete the account profile.');
+  await deleteDoc(memberRef(id));
+}
+
 export async function addCloudClass(id, name) {
   await updateDoc(mainRef(), new FieldPath('classes', id), { name });
 }

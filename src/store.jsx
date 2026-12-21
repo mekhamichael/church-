@@ -7,6 +7,7 @@ import {
   changeCloudPassword,
   closeCloudAttendance,
   createCloudMember,
+  deleteCloudMember,
   getCloudMember,
   getSetupStatus,
   importCloudBackup,
@@ -196,9 +197,11 @@ export function AppProvider({ children }) {
     delUser: (un) => run(async () => {
       if (cloudEnabled) {
         const old = data.users[un];
-        if (old?.authId) await updateCloudMember(old.authId, { off: true });
-        setData((d) => ({ ...d, users: { ...d.users, [un]: { ...d.users[un], off: true } } }));
+        if (!old?.authId) throw new Error('Account ID is missing.');
+        await deleteCloudMember(old.authId);
+        setData((d) => ({ ...d, users: omit(d.users, un) }));
       } else setData((d) => ({ ...d, users: omit(d.users, un) }));
+      return true;
     }),
     savePerson: (id, p) => run(async () => {
       const { addr, phone: oldPhone, birth: oldBirth, ...previous } = data.people[id] || {};

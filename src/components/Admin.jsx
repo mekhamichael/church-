@@ -56,6 +56,7 @@ export default function Admin({ params, open }) {
   const [rp, setRp] = useState({ k: '', pw: '' });
   const [msg, setMsg] = useState('');
   const classes = sortedClasses(data), users = Object.keys(data.users).sort();
+  const adminCount = users.filter((username) => data.users[username]?.role === 'admin').length;
   const cnt = (c) => `${Object.values(data.people).filter((p) => p.classId === c).length} اسم · ${Object.values(data.users).filter((u) => u.classId === c).length} حساب`;
 
   const addUser = async () => {
@@ -146,6 +147,7 @@ export default function Admin({ params, open }) {
       {as === 'usr' && <>
         {editId && <ProfileEditor id={editId} onClose={() => setEditId('')} />}
         <div className="card"><h2>الحسابات</h2>
+          {cloudEnabled && <p className="note">حذف الحساب هنا يزيل ملفه من البرنامج ويمنع دخوله. لحذف بريد الدخول نهائيًا من Firebase Authentication وإتاحته مجددًا، احذف المستخدم أيضًا من Firebase Console.</p>}
           {users.map((k) => {
             const u = data.users[k];
             return (
@@ -155,7 +157,17 @@ export default function Admin({ params, open }) {
                 <button className="g" onClick={() => setEditId(k)}>تعديل</button>
                 {k !== session && <>
                   <button className="g" onClick={() => A.saveUser(k, { off: !u.off })}>{u.off ? 'تفعيل' : 'تعطيل'}</button>
-                  {!cloudEnabled && <button className="g" onClick={() => window.confirm(`حذف حساب ${u.name}؟`) && A.delUser(k)}>حذف</button>}</>}
+                  <button className="g" onClick={async () => {
+                    if (u.role === 'admin' && adminCount <= 1) return setMsg('لا يمكن حذف آخر حساب أمين خدمة.');
+                    const prompt = cloudEnabled
+                      ? `سيُحذف ملف حساب ${u.name} من البرنامج وسيُمنع من الدخول. سيظل مستخدم تسجيل الدخول موجودًا في Firebase Auth، ويمكن حذفه منفصلًا من Firebase Console. هل تريد المتابعة؟`
+                      : `حذف حساب ${u.name} نهائيًا؟`;
+                    if (!window.confirm(prompt)) return;
+                    const deleted = await A.delUser(k);
+                    setMsg(deleted
+                      ? cloudEnabled ? 'تم حذف الحساب من البرنامج. احذف مستخدمه من Firebase Authentication إذا أردت تحرير البريد الإلكتروني.' : 'تم حذف الحساب.'
+                      : 'تعذر حذف الحساب. تحقق من الاتصال وصلاحيات Firebase ثم أعد المحاولة.');
+                  }}>حذف</button></>}
               </div>
             );
           })}
