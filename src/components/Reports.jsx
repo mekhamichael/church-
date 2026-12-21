@@ -89,41 +89,24 @@ export default function Reports({ params }) {
     title = 'كشف الحضور الشهري'; per = monthLabel(sm);
     const by = {};
     its.forEach((it) => (by[it.cls] = by[it.cls] || []).push(it));
-    const totals = { p: 0, a: 0, e: 0, n: 0 };
     const sections = Object.keys(by).sort((a, b) => className(data, a).localeCompare(className(data, b), 'ar')).map((c) => {
-      let classPresent = 0, classAbsent = 0;
       const rows = by[c].map((it, i) => {
         let p = 0, a = 0;
         const cells = fs.map((d) => {
           const s = sts(d, it);
-          if (s === 'p') { p++; classPresent++; totals.p++; return <span className="yes">✓</span>; }
-          if (s === 'a') { a++; classAbsent++; totals.a++; return '✗'; }
-          if (s === 'e') { totals.e++; return 'ع'; }
-          totals.n++;
+          if (s === 'p') { p++; return <span className="yes">✓</span>; }
+          if (s === 'a') { a++; return '✗'; }
+          if (s === 'e') return 'ع';
           return '—';
         });
         return [i + 1, it.name, RL(it.role), ...cells, p, a];
       });
-      rows.push([
-        '', <strong className="monthly-total-label">إجمالي الفصل</strong>, '',
-        ...fs.map(() => ''),
-        <strong className="monthly-total-value">{classPresent}</strong>,
-        <strong className="monthly-total-value">{classAbsent}</strong>,
-      ]);
       return <div key={c}><h3>{className(data, c)}</h3>
-        <Tbl head={['م', 'الاسم', 'الفئة', ...fs.map((d) => fmt(d, { day: 'numeric' })), 'حضور', 'غياب']} rows={rows} /></div>;
+        <Tbl head={['م', 'الاسم', 'الفئة', ...fs.map((d) => fmt(d, { day: 'numeric' })), 'مرات الحضور للاسم', 'مرات الغياب للاسم']} rows={rows} /></div>;
     });
     body = <>
-      <section className="attendance-summary monthly-summary" aria-label="إجمالي الشهر">
-        <h3>إجمالي الشهر</h3>
-        <div className="attendance-total-grid">
-          <div className="attendance-total present"><span>مرات الحضور</span><strong>{totals.p}</strong></div>
-          <div className="attendance-total absent"><span>مرات الغياب</span><strong>{totals.a}</strong></div>
-        </div>
-        <p className="cnt attendance-summary-note">مرات الاعتذار: {totals.e} · خانات لم تُسجّل: {totals.n}</p>
-      </section>
       {sections}
-      <p className="note">✓ حاضر · ✗ غائب · ع معتذر · — لم تُسجّل الحالة. الأرقام أعلى الجدول هي أيام الجمعة.</p>
+      <p className="note">أعداد الحضور والغياب في كل صف تخص الاسم نفسه خلال الشهر. ✓ حاضر · ✗ غائب · ع معتذر · — لم تُسجّل الحالة.</p>
     </>;
   } else if (r === 'absent') {
     title = 'كشف الغياب'; per = fmtY(afd);
