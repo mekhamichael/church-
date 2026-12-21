@@ -63,7 +63,7 @@ export default function Admin({ params, open }) {
     const un = nu.username.trim().toLowerCase(), m = validUser(nu.name.trim(), un, nu.password);
     if (m) return setMsg(m);
     if (data.users[un]) return setMsg('اسم المستخدم مستخدم من قبل.');
-    const classId = nu.classId || classes[0];
+    const classId = nu.role === 'admin' ? '' : (nu.classId || classes[0]);
     if (nu.role !== 'admin' && !classId) return setMsg('أضف فصلًا أولًا.');
     const created = await A.makeUser({ ...nu, name: nu.name.trim(), username: un, classId });
     if (!created) return setMsg('تعذر إنشاء الحساب. تحقق من الاتصال أو أن اسم المستخدم غير مستخدم.');
@@ -171,8 +171,8 @@ export default function Admin({ params, open }) {
           <div><label>الاسم</label><input value={nu.name} onChange={(e) => { setNu({ ...nu, name: e.target.value }); setMsg(''); }} minLength={2} maxLength={80} required /></div>
           <div><label>اسم المستخدم</label><input dir="ltr" value={nu.username} onChange={(e) => { setNu({ ...nu, username: e.target.value }); setMsg(''); }} autoCapitalize="off" spellCheck="false" minLength={3} maxLength={20} pattern="[a-zA-Z0-9_.-]{3,20}" required /></div>
           <div><label>كلمة المرور (١٢ حرفًا على الأقل)</label><input dir="ltr" type="password" autoComplete="new-password" value={nu.password} onChange={(e) => { setNu({ ...nu, password: e.target.value }); setMsg(''); }} minLength={12} maxLength={128} required /></div>
-          <div><label>الصلاحية</label><select value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value })}>{Object.entries(ROLE).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
-          <div><label>الفصل</label><select value={nu.classId || classes[0] || ''} onChange={(e) => setNu({ ...nu, classId: e.target.value })}>{classes.map((c) => <option key={c} value={c}>{className(data, c)}</option>)}</select></div>
+          <div><label>الصلاحية</label><select value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value, classId: e.target.value === 'admin' ? '' : nu.classId })}>{Object.entries(ROLE).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
+          {nu.role !== 'admin' && <div><label>الفصل</label><select value={nu.classId || classes[0] || ''} onChange={(e) => setNu({ ...nu, classId: e.target.value })}>{classes.map((c) => <option key={c} value={c}>{className(data, c)}</option>)}</select></div>}
           <button className="b" onClick={addUser}>إضافة</button></div></div>
         {!cloudEnabled && <div className="card"><h2>إعادة تعيين كلمة مرور</h2><div className="row">
           <div><label>الحساب</label><select value={rp.k || users[0]} onChange={(e) => setRp({ ...rp, k: e.target.value })}>{users.map((k) => <option key={k} value={k}>{data.users[k].name} ({k})</option>)}</select></div>

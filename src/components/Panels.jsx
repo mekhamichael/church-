@@ -105,11 +105,11 @@ export function ProfileEditor({ id, onClose }) {
         <div className="row" style={{ marginBottom: 12 }}>
           <div><label>الاسم</label><input value={f.name} onChange={(e) => { setF({ ...f, name: e.target.value }); setMsg(''); }} minLength={2} maxLength={80} required /></div>
           <div><label>الصلاحية{self ? ' (لا تتغير لحسابك)' : ''}</label>
-            <select disabled={self} value={self ? u.role : f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
+            <select disabled={self} value={self ? u.role : f.role} onChange={(e) => setF({ ...f, role: e.target.value, classId: e.target.value === 'admin' ? '' : f.classId })}>
               {Object.entries(ROLE).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
-          <div><label>الفصل</label>
+          {(self ? u.role : f.role) !== 'admin' && <div><label>الفصل</label>
             <select value={f.classId} onChange={(e) => setF({ ...f, classId: e.target.value })}>
-              <option value="">—</option>{sortedClasses(data).map((c) => <option key={c} value={c}>{className(data, c)}</option>)}</select></div>
+              <option value="">—</option>{sortedClasses(data).map((c) => <option key={c} value={c}>{className(data, c)}</option>)}</select></div>}
         </div>
       )}
       <div className="row">

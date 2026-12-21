@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { Avatar, Empty } from '../ui.jsx';
 import { sortedClasses, className } from '../logic.js';
-import { fmtY, resizePhoto, uid, validName, validOptionalBirthDate, validOptionalPhone } from '../utils.js';
+import { fmtY, ROLE, resizePhoto, uid, validName, validOptionalBirthDate, validOptionalPhone } from '../utils.js';
 
 function detectCsvDelimiter(text) {
   const counts = { ',': 0, ';': 0, '\t': 0 };
@@ -99,6 +99,11 @@ export default function People({ params, open }) {
     return person.classId === cls && (showArchived || person.archived !== true) &&
       (person.name || '').toLocaleLowerCase('ar').includes(search.trim().toLocaleLowerCase('ar'));
   }).sort((a, b) => data.people[a].name.localeCompare(data.people[b].name, 'ar')), [data.people, cls, search, showArchived]);
+  const staff = useMemo(() => Object.entries(data.users)
+    .filter(([, user]) => user.role !== 'admin' && !user.off && user.classId === cls &&
+      (user.name || '').toLocaleLowerCase('ar').includes(search.trim().toLocaleLowerCase('ar')))
+    .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'ar')),
+  [data.users, cls, search]);
 
   const startEdit = (id) => {
     const person = data.people[id] || {};
@@ -173,7 +178,7 @@ export default function People({ params, open }) {
         </select></div>}
       <div className="card interaction-transition">
         <div className="people-toolbar">
-          <div><h2>أسماء فصل {className(data, cls)} <span className="cnt">({ids.length})</span></h2><p className="note">الأسماء المؤرشفة لا تدخل في كشوف الحضور الجديدة، وسجلها محفوظ.</p></div>
+          <div><h2>أسماء فصل {className(data, cls)} <span className="cnt">({ids.length + staff.length})</span></h2><p className="note">تظهر أسماء المخدومين والخدام المرتبطين بالفصل. الأسماء المؤرشفة لا تدخل في كشوف الحضور الجديدة، وسجلها محفوظ.</p></div>
           <div className="people-search"><label htmlFor="people-search">بحث بالاسم</label><input id="people-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="اكتب اسمًا للبحث" /></div>
         </div>
         {canSrv && <label className="archived-toggle"><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} /> إظهار المؤرشفين</label>}
@@ -191,7 +196,15 @@ export default function People({ params, open }) {
             </>}
           </div>;
         })}
-        {!ids.length && <div className="note">{search ? 'لا توجد أسماء مطابقة للبحث.' : showArchived ? 'لا توجد أسماء في هذا العرض.' : 'لا توجد أسماء نشطة في الفصل.'}</div>}
+        {staff.length > 0 && <>
+          <h3 className="sec">الخدام ({staff.length})</h3>
+          {staff.map(([username, user]) => <div className="item" key={`account-${username}`}>
+            <Avatar p={user.photo} n={user.name} />
+            <span className="people-staff-meta"><strong>{user.name}</strong><small>{ROLE[user.role]}</small></span>
+            <button type="button" className="g" onClick={() => open('file', username)}>الملف</button>
+          </div>)}
+        </>}
+        {!ids.length && !staff.length && <div className="note">{search ? 'لا توجد أسماء مطابقة للبحث.' : showArchived ? 'لا توجد أسماء في هذا العرض.' : 'لا توجد أسماء نشطة في الفصل.'}</div>}
       </div>
       {canSrv && <>
         <div key={`${cls}-${edit || 'new'}`} className="card interaction-transition">
