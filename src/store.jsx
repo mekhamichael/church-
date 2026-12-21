@@ -172,7 +172,14 @@ export function AppProvider({ children }) {
 
   const run = async (fn) => {
     try { setErr(''); return await fn(); }
-    catch { setErr(saveError); return null; }
+    catch (error) {
+      setErr(error?.code === 'permission-denied'
+        ? 'رفضت قواعد Firebase حفظ هذا التغيير. انشر آخر نسخة من firestore.rules ثم أعد المحاولة.'
+        : error?.code === 'unavailable' || error?.code === 'network-request-failed'
+          ? 'تعذر الاتصال بـ Firebase. تحقق من الإنترنت ثم أعد المحاولة.'
+          : saveError);
+      return null;
+    }
   };
 
   const A = useMemo(() => ({

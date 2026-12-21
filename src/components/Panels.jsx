@@ -170,7 +170,7 @@ export function FileView({ id, onClose, go }) {
   const att = data.att, all = held(data.cfg);
   const historyClasses = isAdmin ? [o.classId, ...(Array.isArray(o.classHistory) ? o.classHistory : [])] : [o.classId];
   const rec = all.map((date) => {
-    const foundClass = historyClasses.find((classId) => att[date + '_' + classId]?.closed === true && att[date + '_' + classId]?.marks?.[id]);
+    const foundClass = historyClasses.find((classId) => att[date + '_' + classId]?.marks?.[id]);
     return foundClass ? { date, classId: foundClass } : null;
   }).filter(Boolean);
   const recordStatus = (record) => status(att, record.date, { id, cls: record.classId });

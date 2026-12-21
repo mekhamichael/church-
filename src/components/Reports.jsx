@@ -69,14 +69,14 @@ export default function Reports({ params }) {
   if (fm !== 'all' && !mths.includes(fm)) fm = 'all';
   const sm = fm === 'all' ? mths[mths.length - 1] : fm;
   const wk = all.filter((d) => d >= rf && d <= rt && (fm === 'all' || d.slice(0, 7) === fm));
-  const recd = all.filter((d) => Object.keys(data.classes).some((c) => att[d + '_' + c]?.closed === true));
+  const recd = all.filter((d) => Object.keys(data.classes).some((c) => att[d + '_' + c]));
   const afd = all.includes(S.af) ? S.af : recd[recd.length - 1] || all[all.length - 1];
   const cls = isAdmin ? S.rc : me.classId;
   const rl = canSrv ? S.role : 'm';
   const mine = (withS) => rosterItems(data, { cls, withServants: withS });
   let its = mine(canSrv);
   if (rl !== 'all') its = its.filter((x) => x.role === rl);
-  const sts = (d, it) => att[d + '_' + it.cls]?.closed === true ? status(att, d, it) : '';
+  const sts = (d, it) => status(att, d, it);
   const clsT = isAdmin ? (S.rc === 'all' ? 'كل الفصول' : className(data, S.rc)) : className(data, me.classId);
   const rolT = rl === 'all' ? 'الخدام والمخدومين' : rl === 'm' ? 'المخدومين' : 'الخدام';
   const perT = fm === 'all' ? (wk.length ? `${fmtY(wk[0])} إلى ${fmtY(wk[wk.length - 1])}` : '') : monthLabel(fm);
@@ -127,7 +127,7 @@ export default function Reports({ params }) {
     </>;
   } else if (r === 'absent') {
     title = 'كشف الغياب'; per = fmtY(afd);
-    const rows = its.filter((it) => att[afd + '_' + it.cls]?.closed === true && sts(afd, it) === 'a')
+    const rows = its.filter((it) => sts(afd, it) === 'a')
       .map((it, i) => [i + 1, it.name, className(data, it.cls), RL(it.role), sts(afd, it) === 'e' ? 'معتذر' : 'غائب', it.phone]);
     n = rows.length; body = <Tbl head={['م', 'الاسم', 'الفصل', 'الفئة', 'الحالة', 'الموبايل']} rows={rows} />;
   } else if (r === 'four') {
@@ -143,7 +143,7 @@ export default function Reports({ params }) {
   } else if (r === 'stats') {
     title = 'نسب الحضور'; per = perT;
     const rows = its.map((it, i) => {
-      const w = wk.filter((d) => att[d + '_' + it.cls]?.closed === true); let p = 0, a = 0, e = 0, n0 = 0;
+      const w = wk.filter((d) => att[d + '_' + it.cls]); let p = 0, a = 0, e = 0, n0 = 0;
       w.forEach((d) => { const s = sts(d, it); if (s === 'p') p++; else if (s === 'a') a++; else if (s === 'e') e++; else n0++; });
       const recorded = w.length - n0;
       return [i + 1, it.name, className(data, it.cls), RL(it.role), p, a, e, n0, recorded ? Math.round((p / recorded) * 100) + '%' : '—'];
@@ -158,7 +158,7 @@ export default function Reports({ params }) {
     const assignees = Object.entries(data.users).filter(([, user]) => !user.off && user.role !== 'admin').map(([username, user]) => ({ username, name: user.name, role: user.role, classId: user.classId }));
     if (isAdmin) assignees.unshift({ username: me.username, name: `${me.name} (أمين الخدمة)`, role: 'admin', classId: '' });
     body = <><FollowupTable items={rs.map(({ it, c }) => ({ it: { ...it, className: className(data, it.cls) }, c }))} followups={data.followups || {}} onSave={saveFollowup} assignees={assignees} currentUsername={me.username} />
-      <p className="note">تُحسب الغيابات الصريحة في الكشوف المعتمدة فقط. المعتذر وغير المسجل لا يدخلان في عداد الغياب المتتابع.</p></>;
+      <p className="note">تُحسب الغيابات المسجلة فورًا. المعتذر والخانات غير المسجلة لا تدخل في عداد الغياب المتتابع.</p></>;
   } else if (r === 'dir') {
     title = 'دليل الأسماء';
     const rows = its.map((it, i) => [i + 1, it.name, className(data, it.cls), RL(it.role), it.phone, it.birth ? fmtY(it.birth) : '']);

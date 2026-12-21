@@ -25,7 +25,6 @@ export function missN(att, it, all) {
   let c = 0;
   for (let i = w.length - 1; i >= 0; i--) {
     const record = att[w[i] + '_' + it.cls];
-    if (record.closed !== true) break;
     const value = status(att, w[i], it);
     if (value === 'a') { c++; continue; }
     break;

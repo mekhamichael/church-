@@ -34,14 +34,13 @@ export default function Dashboard({ go }) {
   const att = data.att;
   const all = held(data.cfg);
   const visibleClasses = isAdmin ? Object.keys(data.classes) : [me.classId];
-  const rd = all.filter((d) => visibleClasses.some((c) => att[d + '_' + c]?.closed === true));
+  const rd = all.filter((d) => visibleClasses.some((c) => att[d + '_' + c]));
   const last = rd.length ? rd[rd.length - 1] : null;
   const its = rosterItems(data, { cls: isAdmin ? 'all' : me.classId });
   const stu = its.filter((x) => x.role === 'm'), srv = its.filter((x) => x.role === 's');
   const pct = (list) => {
     let p = 0, a = 0, e = 0;
     if (last) list.forEach((it) => {
-      if (att[last + '_' + it.cls]?.closed !== true) return;
       const value = status(att, last, it);
       if (value === 'p') p++; else if (value === 'a') a++; else if (value === 'e') e++;
     });
@@ -56,7 +55,6 @@ export default function Dashboard({ go }) {
   const trend = monthKeys.map((month) => {
     let present = 0, absent = 0, excused = 0;
     rd.filter((date) => date.slice(0, 7) === month).forEach((date) => stu.forEach((item) => {
-      if (att[date + '_' + item.cls]?.closed !== true) return;
       const value = status(att, date, item);
       if (value === 'p') present++;
       else if (value === 'a') absent++;
@@ -106,7 +104,7 @@ export default function Dashboard({ go }) {
             <div className="trend-bar-track"><div className="trend-bar" style={{ height: `${item.rate}%` }} /></div>
             <b>{item.rate}%</b><small>{monthLabel(item.month)}</small><small>{item.present} حضور · {item.absent} غياب</small>
           </div>)}
-        </div> : <p className="note">سيظهر الاتجاه بعد اعتماد كشوف الحضور.</p>}
+        </div> : <p className="note">سيظهر الاتجاه بعد تسجيل حالات الحضور.</p>}
       </div>
       <div className="card"><h2>مواعيد افتقاد تحتاج متابعة</h2>
         {reminders.length ? reminders.map((item) => {
