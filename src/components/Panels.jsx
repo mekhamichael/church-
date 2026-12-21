@@ -197,7 +197,7 @@ export function FileView({ id, onClose, go }) {
       </div>
       <div className="kp" style={{ marginTop: 12 }}>
         <K n={rec.length ? Math.round((p / rec.length) * 100) + '%' : '—'} t="نسبة الحضور" /><K n={p} t="حضور" /><K n={a} t="غياب" /><K n={e} t="اعتذار" />
-        <K n={st} t="حضور متتالي حاليًا" /><K n={missN(att, it, all)} t="غياب متتالي حاليًا" />
+        <K n={st} t="حضور متتالي حاليًا" /><K n={missN(att, { id, cls: o.classId }, all)} t="غياب متتالي حاليًا" />
       </div>
       <h3>آخر ١٢ جمعة</h3>
       <div className="chips">
