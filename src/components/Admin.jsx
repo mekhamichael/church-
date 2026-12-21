@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useApp } from '../store.jsx';
 import { Avatar } from '../ui.jsx';
 import { fridays, sortedClasses, className } from '../logic.js';
-import { fmtY, ROLE, saveFile, validChurchName, validClassName, validEmail, validOptionalBirthDate, validOptionalPhone, validPassword, validUser } from '../utils.js';
+import { fmtY, ROLE, saveFile, validChurchName, validClassName, validOptionalBirthDate, validOptionalPhone, validPassword, validUser } from '../utils.js';
 import { ProfileEditor } from './Panels.jsx';
 import { CHURCH_NAME } from '../branding.js';
 
@@ -52,7 +52,7 @@ export default function Admin({ params, open }) {
   const [as, setAs] = useState(params.edit ? 'usr' : 'cls');
   const [editId, setEditId] = useState(params.edit || '');
   const [cn, setCn] = useState('');
-  const [nu, setNu] = useState({ name: '', username: '', email: '', password: '', role: 'servant', classId: '' });
+  const [nu, setNu] = useState({ name: '', username: '', password: '', role: 'servant', classId: '' });
   const [rp, setRp] = useState({ k: '', pw: '' });
   const [msg, setMsg] = useState('');
   const classes = sortedClasses(data), users = Object.keys(data.users).sort();
@@ -62,18 +62,13 @@ export default function Admin({ params, open }) {
   const addUser = async () => {
     const un = nu.username.trim().toLowerCase(), m = validUser(nu.name.trim(), un, nu.password);
     if (m) return setMsg(m);
-    if (cloudEnabled) { const emailError = validEmail(nu.email); if (emailError) return setMsg(emailError); }
     if (data.users[un]) return setMsg('اسم المستخدم مستخدم من قبل.');
     const classId = nu.classId || classes[0];
     if (nu.role !== 'admin' && !classId) return setMsg('أضف فصلًا أولًا.');
     const created = await A.makeUser({ ...nu, name: nu.name.trim(), username: un, classId });
     if (!created) return setMsg('تعذر إنشاء الحساب. تحقق من الاتصال أو أن اسم المستخدم غير مستخدم.');
-    setNu({ name: '', username: '', email: '', password: '', role: 'servant', classId: '' });
-    setMsg(!cloudEnabled
-      ? 'تمت الإضافة.'
-      : created.verificationSent === false
-        ? 'تم إنشاء الحساب ويمكنه الدخول الآن، لكن تعذر إرسال رسالة التأكيد الاختيارية.'
-        : 'تمت الإضافة. يستطيع المستخدم الدخول بالبريد وكلمة المرور مباشرة.');
+    setNu({ name: '', username: '', password: '', role: 'servant', classId: '' });
+    setMsg('تمت إضافة الحساب. يسجّل الدخول باسم المستخدم وكلمة المرور.');
   };
   const addClass = async () => {
     const name = cn.trim();
@@ -153,8 +148,8 @@ export default function Admin({ params, open }) {
             return (
               <div className="item" key={k}><Avatar p={u.photo} n={u.name} />
                 <span>{u.name} <small>{k} · {ROLE[u.role]}{u.classId ? ' · ' + className(data, u.classId) : ''}{u.off ? ' · معطّل' : ''}</small></span>
-                <button className="g" onClick={() => open('file', k)}>الملف</button>
-                <button className="g" onClick={() => setEditId(k)}>تعديل</button>
+                <button type="button" className="g" onClick={() => open('file', k)}>الملف</button>
+                <button type="button" className="g" onClick={() => setEditId(k)}>تعديل</button>
                 {k !== session && <>
                   <button className="g" onClick={() => A.saveUser(k, { off: !u.off })}>{u.off ? 'تفعيل' : 'تعطيل'}</button>
                   <button className="g" onClick={async () => {
@@ -175,7 +170,6 @@ export default function Admin({ params, open }) {
         <div className="card"><h2>إضافة حساب</h2><div className="row">
           <div><label>الاسم</label><input value={nu.name} onChange={(e) => { setNu({ ...nu, name: e.target.value }); setMsg(''); }} minLength={2} maxLength={80} required /></div>
           <div><label>اسم المستخدم</label><input dir="ltr" value={nu.username} onChange={(e) => { setNu({ ...nu, username: e.target.value }); setMsg(''); }} autoCapitalize="off" spellCheck="false" minLength={3} maxLength={20} pattern="[a-zA-Z0-9_.-]{3,20}" required /></div>
-          {cloudEnabled && <div><label>البريد الإلكتروني لتسجيل الدخول والاستعادة</label><input dir="ltr" type="email" value={nu.email} onChange={(e) => { setNu({ ...nu, email: e.target.value }); setMsg(''); }} autoComplete="email" maxLength={254} required /></div>}
           <div><label>كلمة المرور (١٢ حرفًا على الأقل)</label><input dir="ltr" type="password" autoComplete="new-password" value={nu.password} onChange={(e) => { setNu({ ...nu, password: e.target.value }); setMsg(''); }} minLength={12} maxLength={128} required /></div>
           <div><label>الصلاحية</label><select value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value })}>{Object.entries(ROLE).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
           <div><label>الفصل</label><select value={nu.classId || classes[0] || ''} onChange={(e) => setNu({ ...nu, classId: e.target.value })}>{classes.map((c) => <option key={c} value={c}>{className(data, c)}</option>)}</select></div>

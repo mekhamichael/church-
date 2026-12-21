@@ -20,9 +20,6 @@ import {
   removeCloudPerson,
   migrateCloudPeoplePrivacy,
   saveCloudFollowup,
-  requestCloudEmailChange,
-  requestCloudPasswordReset,
-  resendCloudVerificationEmail,
   saveCloudPerson,
   setupCloudAdmin,
   signOut,
@@ -171,6 +168,7 @@ export function AppProvider({ children }) {
   const me = session && data.users[session] && !data.users[session].off ? data.users[session] : null;
   const isAdmin = me?.role === 'admin';
   const canSrv = !!me && me.role !== 'servant';
+  const canTakeAttendance = !!me;
 
   const run = async (fn) => {
     try { setErr(''); return await fn(); }
@@ -314,12 +312,12 @@ export function AppProvider({ children }) {
     },
   }), [data, cloudProfile]);
 
-  const makeUser = async ({ name, username, email, password, role, classId }) => run(async () => {
+  const makeUser = async ({ name, username, password, role, classId }) => run(async () => {
     if (cloudEnabled) {
-      const result = await createCloudMember({ name, username, email, password, role, classId });
+      const result = await createCloudMember({ name, username, password, role, classId });
       const profile = result.profile;
       setData((d) => ({ ...d, users: { ...d.users, [username]: profile } }));
-      return { ...profile, verificationSent: result.verificationSent };
+      return profile;
     }
     const salt = passwordSalt();
     const user = { name, username, role, classId: role === 'admin' ? '' : classId, salt, hash: await hash(salt, password), off: false };
@@ -354,7 +352,7 @@ export function AppProvider({ children }) {
       setSession(form.username);
       setData((d) => ({ ...d, users: { ...d.users, [form.username]: result.profile } }));
       try { sessionStorage.setItem(SKEY, form.username); } catch { /* ignore */ }
-      return { verificationSent: result.verificationSent };
+      return true;
     }
     await makeUser({ ...form, role: 'admin' });
     setSession(form.username);
@@ -396,21 +394,6 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  const resetPasswordByEmail = async (email) => {
-    if (!cloudEnabled) throw new Error('Firebase email recovery is unavailable in local mode.');
-    await requestCloudPasswordReset(email);
-  };
-
-  const changeRecoveryEmail = async (email) => {
-    if (!cloudEnabled) throw new Error('Firebase email recovery is unavailable in local mode.');
-    await requestCloudEmailChange(email);
-  };
-
-  const sendVerificationEmail = async () => {
-    if (!cloudEnabled) throw new Error('Firebase email verification is unavailable in local mode.');
-    return run(() => resendCloudVerificationEmail());
-  };
-
   const logout = useCallback(() => {
     setSession(null);
     setCloudProfile(null);
@@ -422,11 +405,9 @@ export function AppProvider({ children }) {
 
   return (
     <Ctx.Provider value={{
-      data, me, isAdmin, canSrv, session, err, login, logout,
+      data, me, isAdmin, canSrv, canTakeAttendance, session, err, login, logout,
       makeUser, setupAdmin, setPassword, changePassword, completeMfaLogin,
       cloudEnabled, cloudReady, cloudInitialized,
-      cloudEmail: auth?.currentUser?.email || '',
-      resetPasswordByEmail, changeRecoveryEmail, sendVerificationEmail,
       ...A,
     }}>
       {children}

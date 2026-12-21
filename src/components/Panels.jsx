@@ -2,17 +2,16 @@ import { useState } from 'react';
 import { useApp } from '../store.jsx';
 import { Avatar } from '../ui.jsx';
 import { held, status, missN, sortedClasses, className } from '../logic.js';
-import { fmt, fmtY, MON, ROLE, hash, resizePhoto, validEmail, validName, validOptionalBirthDate, validPassword, verifyHash } from '../utils.js';
+import { fmt, fmtY, MON, ROLE, hash, resizePhoto, validName, validOptionalBirthDate, validPassword, verifyHash } from '../utils.js';
 import { cloudTotpFactors, finishCloudTotpEnrollment, reauthenticateCloudUser, removeCloudTotpFactor, startCloudTotpEnrollment } from '../cloudData.js';
 
 // تعديل بيانات حساب: الصورة والميلاد (للجميع على حسابه) + الاسم والصلاحية والفصل (لأمين الخدمة)
 export function ProfileEditor({ id, onClose }) {
-  const { data, me, isAdmin, saveUser, setPassword, changePassword, changeRecoveryEmail, sendVerificationEmail, cloudEmail, cloudEnabled } = useApp();
+  const { data, me, isAdmin, saveUser, setPassword, changePassword, cloudEnabled } = useApp();
   const u = data.users[id];
   const [f, setF] = useState({ name: u?.name || '', role: u?.role || 'servant', classId: u?.classId || '', birth: u?.birth || '' });
   const [photo, setPhoto] = useState(undefined);
   const [pw, setPw] = useState({ old: '', next: '' });
-  const [recoveryEmail, setRecoveryEmail] = useState(cloudEmail.endsWith('.invalid') ? '' : cloudEmail);
   const [totpFactors, setTotpFactors] = useState(() => cloudTotpFactors());
   const [totpSetup, setTotpSetup] = useState(null);
   const [totpCode, setTotpCode] = useState('');
@@ -56,23 +55,6 @@ export function ProfileEditor({ id, onClose }) {
     }
     if (!(await verifyHash(u.salt, pw.old, u.hash)).valid) return setMsg('كلمة المرور الحالية غير صحيحة.');
     await setPassword(id, pw.next); setPw({ old: '', next: '' }); setMsg('تم تغيير كلمة المرور.');
-  };
-  const saveRecoveryEmail = async () => {
-    const error = validEmail(recoveryEmail);
-    if (error) return setMsg(error);
-    if (recoveryEmail.trim().toLowerCase() === cloudEmail.toLowerCase()) return setMsg('هذا هو البريد الحالي بالفعل.');
-    try {
-      await changeRecoveryEmail(recoveryEmail);
-      setMsg('أرسلنا رابط تأكيد للبريد الجديد. يظل البريد السابق فعالًا حتى تأكيد الرابط.');
-    } catch {
-      setMsg('تعذر إرسال رابط التأكيد. سجّل الدخول من جديد ثم حاول مرة أخرى.');
-    }
-  };
-  const sendVerification = async () => {
-    const result = await sendVerificationEmail();
-    setMsg(result === null
-      ? 'تعذر إرسال رسالة التأكيد. يمكنك استخدام الحساب الآن؛ تحقق من البريد المزعج أو إعدادات قوالب Firebase.'
-      : result ? 'أرسلنا رسالة التأكيد. تأكيد البريد اختياري للدخول.' : 'البريد الإلكتروني مؤكد بالفعل.');
   };
   const beginTotpSetup = async () => {
     if (!mfaPassword) return setMsg('اكتب كلمة المرور الحالية لتأكيد إعداد التحقق بخطوتين.');
@@ -143,15 +125,8 @@ export function ProfileEditor({ id, onClose }) {
       </div>
       {self && <>
         {cloudEnabled && <>
-          <h2 style={{ marginTop: 16 }}>بريد استعادة الحساب</h2>
-          <div className="row">
-            <div><label>البريد الإلكتروني</label><input dir="ltr" type="email" value={recoveryEmail} onChange={(e) => { setRecoveryEmail(e.target.value); setMsg(''); }} autoComplete="email" maxLength={254} required /></div>
-            <button className="g" onClick={saveRecoveryEmail}>إرسال رابط التأكيد</button>
-          </div>
-          <p className="note">تسجيل الدخول لا يحتاج تأكيد البريد. تأكد من صحة البريد لأن رابط استعادة كلمة المرور سيصل إليه. لا يظهر البريد لبقية أعضاء الفصل.</p>
-          <button className="g" type="button" onClick={sendVerification}>إرسال تأكيد البريد (اختياري)</button>
           <h2 style={{ marginTop: 16 }}>التحقق بخطوتين</h2>
-          <p className="note">استخدم تطبيق مصادقة مثل Google Authenticator أو Microsoft Authenticator. يجب تأكيد البريد وإعادة إدخال كلمة المرور لتغيير إعدادات العامل. احتفظ به على جهاز آمن إضافي لتجنب فقدان الدخول.</p>
+          <p className="note">استخدم تطبيق مصادقة مثل Google Authenticator أو Microsoft Authenticator. يلزم إدخال كلمة المرور الحالية لتغيير إعدادات العامل. احتفظ به على جهاز آمن إضافي لتجنب فقدان الدخول.</p>
           <label htmlFor="mfa-password" style={{ marginTop: 8 }}>كلمة المرور الحالية لتأكيد الإعداد</label>
           <input id="mfa-password" type="password" dir="ltr" autoComplete="current-password" value={mfaPassword}
             onChange={(event) => { setMfaPassword(event.target.value); setMsg(''); }} maxLength={128} />

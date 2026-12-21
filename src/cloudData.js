@@ -6,13 +6,10 @@ import {
   multiFactor,
   onAuthStateChanged,
   reauthenticateWithCredential,
-  sendEmailVerification,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
   TotpMultiFactorGenerator,
   updatePassword,
-  verifyBeforeUpdateEmail,
 } from 'firebase/auth';
 import {
   collection,
@@ -88,7 +85,7 @@ export async function startCloudTotpEnrollment() {
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in before enrolling an MFA factor.');
   const secret = await TotpMultiFactorGenerator.generateSecret(await multiFactor(user).getSession());
-  return { secret, key: secret.secretKey, account: user.email || user.uid };
+  return { secret, key: secret.secretKey, account: user.email?.split('@')[0] || user.uid };
 }
 
 export async function reauthenticateCloudUser(password) {
@@ -114,26 +111,8 @@ export function cloudTotpFactors() {
   return auth?.currentUser ? multiFactor(auth.currentUser).enrolledFactors.filter((factor) => factor.factorId === TotpMultiFactorGenerator.FACTOR_ID) : [];
 }
 
-export async function requestCloudPasswordReset(email) {
-  await sendPasswordResetEmail(auth, email.trim().toLowerCase());
-}
-
-export async function requestCloudEmailChange(email) {
-  const user = auth.currentUser;
-  if (!user) throw new Error('Sign in before changing the recovery email.');
-  await verifyBeforeUpdateEmail(user, email.trim().toLowerCase());
-}
-
-export async function resendCloudVerificationEmail() {
-  const user = auth.currentUser;
-  if (!user?.email) throw new Error('Sign in before sending an email verification link.');
-  if (user.emailVerified) return false;
-  await sendEmailVerification(user);
-  return true;
-}
-
-export async function setupCloudAdmin({ name, username, email, password, blankData }) {
-  const credential = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+export async function setupCloudAdmin({ name, username, password, blankData }) {
+  const credential = await createUserWithEmailAndPassword(auth, authEmail(username), password);
   const profile = {
     username,
     name,
@@ -160,16 +139,14 @@ export async function setupCloudAdmin({ name, username, email, password, blankDa
     throw error;
   }
 
-  let verificationSent = true;
-  try { await sendEmailVerification(credential.user); } catch { verificationSent = false; }
-  return { uid: credential.user.uid, profile: { ...profile, authId: credential.user.uid }, verificationSent };
+  return { uid: credential.user.uid, profile: { ...profile, authId: credential.user.uid } };
 }
 
-export async function createCloudMember({ name, username, email, password, role, classId }) {
+export async function createCloudMember({ name, username, password, role, classId }) {
   const secondaryAuth = getSecondaryAuth();
   let credential;
   try {
-    credential = await createUserWithEmailAndPassword(secondaryAuth, email.trim().toLowerCase(), password);
+    credential = await createUserWithEmailAndPassword(secondaryAuth, authEmail(username), password);
     const profile = {
       username,
       name,
@@ -180,9 +157,7 @@ export async function createCloudMember({ name, username, email, password, role,
       off: false,
     };
     await setDoc(memberRef(credential.user.uid), profile);
-    let verificationSent = true;
-    try { await sendEmailVerification(credential.user); } catch { verificationSent = false; }
-    return { profile: { ...profile, authId: credential.user.uid }, verificationSent };
+    return { profile: { ...profile, authId: credential.user.uid } };
   } catch (error) {
     if (credential?.user) {
       try { await deleteUser(credential.user); } catch { /* account cleanup may require a retry */ }

@@ -2,15 +2,14 @@ import { useState } from 'react';
 import archangelImage from '../assets/archangel-michael.jpg';
 import { CHURCH_NAME } from '../branding.js';
 import { useApp } from '../store.jsx';
-import { validEmail, validPassword, validUser, validUsername } from '../utils.js';
+import { validEmail, validUser, validUsername } from '../utils.js';
 
 export default function Login() {
-  const { data, login, completeMfaLogin, setupAdmin, resetPasswordByEmail, cloudEnabled, cloudReady, cloudInitialized } = useApp();
+  const { data, login, completeMfaLogin, setupAdmin, cloudEnabled, cloudReady, cloudInitialized } = useApp();
   const first = cloudEnabled ? cloudReady && !cloudInitialized : Object.keys(data.users).length === 0;
   const loading = cloudEnabled && !cloudReady;
-  const [f, setF] = useState({ name: '', username: '', email: '', password: '' });
+  const [f, setF] = useState({ name: '', username: '', password: '' });
   const [msg, setMsg] = useState('');
-  const [resetMode, setResetMode] = useState(false);
   const [mfaResolver, setMfaResolver] = useState(null);
   const [mfaCode, setMfaCode] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -29,28 +28,15 @@ export default function Login() {
       }
       return;
     }
-    if (resetMode) {
-      const error = validEmail(f.email);
-      if (error) return setMsg(error);
-      try {
-        await resetPasswordByEmail(f.email);
-      } catch { /* keep the response generic to avoid revealing registered accounts */ }
-      setMsg('لو كان البريد مسجلًا، ستصلك رسالة بخطوات إعادة تعيين كلمة المرور.');
-      return;
-    }
     const username = f.username.trim().toLowerCase();
     if (first) {
       const error = validUser(f.name.trim(), username, f.password);
       if (error) return setMsg(error);
-      if (cloudEnabled) {
-        const emailError = validEmail(f.email);
-        if (emailError) return setMsg(emailError);
-      }
       try {
-        await setupAdmin({ name: f.name.trim(), username, email: f.email.trim().toLowerCase(), password: f.password });
+        await setupAdmin({ name: f.name.trim(), username, password: f.password });
       } catch (error) {
         setMsg(error?.code === 'auth/email-already-in-use'
-          ? 'هذا البريد مسجل بالفعل. استخدم تسجيل الدخول.'
+          ? 'اسم المستخدم مستخدم بالفعل. اختر اسمًا آخر.'
           : 'تعذر إنشاء الحساب. تحقق من إعداد Firebase وقواعد Firestore.');
       }
     } else {
@@ -64,7 +50,7 @@ export default function Login() {
           setMfaResolver(error.mfaResolver);
           setMsg('أدخل الرمز الحالي من تطبيق المصادقة لإكمال الدخول.');
         } else {
-          setMsg('تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور أو إعداد Firebase.');
+          setMsg('تعذر تسجيل الدخول. تحقق من اسم المستخدم وكلمة المرور أو إعداد Firebase.');
         }
       }
     }
@@ -101,21 +87,19 @@ export default function Login() {
               : <p className="note">سجّل الدخول لمتابعة حضور وخدمة الفصول.</p>}
             {cloudEnabled && <p className="login-sync-note">بيانات الخدمة متزامنة بين أجهزتك.</p>}
             {first && <><label htmlFor="login-name">الاسم</label><input id="login-name" value={f.name} onChange={set('name')} autoComplete="name" maxLength={80} required />
-              {cloudEnabled && <><label htmlFor="login-email" style={{ marginTop: 10 }}>بريد أمين الخدمة لاستعادة الحساب</label><input id="login-email" dir="ltr" type="email" value={f.email} onChange={set('email')} autoComplete="email" maxLength={254} required /></>}</>}
-            {resetMode ? <><label htmlFor="login-email" style={{ marginTop: 10 }}>البريد الإلكتروني</label><input id="login-email" dir="ltr" type="email" value={f.email} onChange={set('email')} autoComplete="email" maxLength={254} required /></>
-              : mfaResolver ? <>
+              </>}
+            {mfaResolver ? <>
                 <p className="note">افتح تطبيق المصادقة المرتبط بحسابك واكتب الرمز الحالي.</p>
                 <label htmlFor="login-totp" style={{ marginTop: 10 }}>رمز المصادقة</label>
                 <input id="login-totp" dir="ltr" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" value={mfaCode}
                   onChange={(event) => { setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6)); setMsg(''); }} maxLength={6} autoFocus required />
                 <button className="g" type="button" style={{ width: '100%', marginTop: 8 }} onClick={() => { setMfaResolver(null); setMfaCode(''); setMsg(''); }}>العودة لتسجيل الدخول</button>
-              </> : <><label htmlFor="login-username" style={{ marginTop: 10 }}>{cloudEnabled ? 'البريد الإلكتروني' : 'اسم المستخدم'}</label>
+              </> : <><label htmlFor="login-username" style={{ marginTop: 10 }}>اسم المستخدم</label>
                 <input id="login-username" dir="ltr" value={f.username} onChange={set('username')} autoComplete="username" autoCapitalize="off" spellCheck="false" minLength={3} maxLength={254} required />
                 <label htmlFor="login-password" style={{ marginTop: 10 }}>كلمة المرور</label>
                 <input id="login-password" dir="ltr" type="password" value={f.password} onChange={set('password')} autoComplete={first ? 'new-password' : 'current-password'} minLength={first ? 12 : undefined} maxLength={128} required /></>}
             <p className="note login-message" role="alert">{msg}</p>
-            <button className="b" type="submit">{mfaResolver ? 'تأكيد الرمز والدخول' : resetMode ? 'إرسال رابط الاستعادة' : first ? 'إنشاء الحساب' : 'دخول'}</button>
-            {!first && cloudEnabled && !mfaResolver && <button className="g" type="button" style={{ width: '100%', marginTop: 8 }} onClick={() => { setResetMode(!resetMode); setMsg(''); }}>{resetMode ? 'العودة لتسجيل الدخول' : 'نسيت كلمة المرور؟'}</button>}
+            <button className="b" type="submit">{mfaResolver ? 'تأكيد الرمز والدخول' : first ? 'إنشاء الحساب' : 'دخول'}</button>
             {first && <p className="note login-backup-note">لو عندك نسخة احتياطية، سجّل الدخول أولًا ثم استعدها من «الإدارة ← نسخة احتياطية».</p>}
           </form>
         )}

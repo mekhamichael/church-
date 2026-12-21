@@ -39,6 +39,10 @@ service cloud.firestore {
       return isAdmin() || (activeMember() && member().role == 'leader' && member().classId == classId);
     }
 
+    function canTakeAttendance(classId) {
+      return isAdmin() || (activeMember() && member().role in ['leader', 'servant'] && member().classId == classId);
+    }
+
     function validMember(data) {
       return data.keys().hasAll(['username', 'name', 'role', 'classId', 'birth', 'photo', 'off']) &&
         data.keys().hasOnly(['username', 'name', 'role', 'classId', 'birth', 'photo', 'off']) &&
@@ -155,23 +159,25 @@ service cloud.firestore {
         isAdmin() || resource.data.classId == member().classId
       );
       allow create: if activeMember() && validAttendance(recordId, request.resource.data) &&
-        canManageClass(request.resource.data.classId) &&
+        canTakeAttendance(request.resource.data.classId) &&
         (isAdmin() || request.resource.data.get('closed', false) != true) &&
         (isAdmin() || request.resource.data.classId == member().classId);
       allow update: if activeMember() && validAttendance(recordId, request.resource.data) &&
         resource.data.classId == request.resource.data.classId &&
-        (isAdmin() || (canManageClass(resource.data.classId) && resource.data.get('closed', false) != true));
+        (isAdmin() || (canTakeAttendance(resource.data.classId) && resource.data.get('closed', false) != true &&
+          (member().role != 'servant' || request.resource.data.get('closed', false) != true)));
       allow delete: if isAdmin();
     }
 
     match /attendanceAudit/{eventId} {
       allow get, list: if isAdmin();
-      allow create: if activeMember() && canManageClass(request.resource.data.classId) &&
+      allow create: if activeMember() && canTakeAttendance(request.resource.data.classId) &&
         request.resource.data.keys().hasAll(['date', 'classId', 'actorUid', 'action', 'changes', 'createdAt']) &&
         request.resource.data.keys().hasOnly(['date', 'classId', 'actorUid', 'action', 'changes', 'createdAt']) &&
         request.resource.data.actorUid == request.auth.uid &&
         request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
         request.resource.data.classId is string && request.resource.data.action in ['mark', 'finalize', 'reopen'] &&
+        (member().role != 'servant' || request.resource.data.action == 'mark') &&
         request.resource.data.changes is list && request.resource.data.changes.size() <= 500 &&
         request.resource.data.createdAt == request.time;
       allow update, delete: if false;

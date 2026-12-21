@@ -53,7 +53,7 @@ function Roster({ title, rows, edit, mk, date, onMark, none }) {
 }
 
 export default function Attendance() {
-  const { data, me, isAdmin, canSrv, mark, setCfg, closeAttendance } = useApp();
+  const { data, me, isAdmin, canSrv, canTakeAttendance, mark, setCfg, closeAttendance } = useApp();
   const [cls0, setCls] = useState('');
   const [date0, setDate] = useState('');
   const onRef = useRef(null);
@@ -133,8 +133,8 @@ export default function Attendance() {
           </p>
         </section>
         <div key={`${cls}-${date}`} className="interaction-transition">
-          <Roster title="الخدام" rows={srv} edit={canSrv && !closed} mk={mk} date={date} onMark={onMark} none="لا يوجد خدام مرتبطون بالفصل." />
-          <Roster title="المخدومين" rows={stu} edit={canSrv && !closed} mk={mk} date={date} onMark={onMark} none="لا يوجد مخدومين في الفصل بعد. أضفهم من تبويب «الأسماء»." />
+          <Roster title="الخدام" rows={srv} edit={canTakeAttendance && !closed} mk={mk} date={date} onMark={onMark} none="لا يوجد خدام مرتبطون بالفصل." />
+          <Roster title="المخدومين" rows={stu} edit={canTakeAttendance && !closed} mk={mk} date={date} onMark={onMark} none="لا يوجد مخدومين في الفصل بعد. أضفهم من تبويب «الأسماء»." />
         </div>
       </>}
     </>

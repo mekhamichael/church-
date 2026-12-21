@@ -15,7 +15,7 @@ import archangelImage from './assets/archangel-michael.jpg';
 
 function Shell() {
   const { data, me, isAdmin, logout, err } = useApp();
-  const [tab, setTab] = useState('dash');
+  const [tab, setTab] = useState(() => me?.role === 'servant' ? 'att' : 'dash');
   const [params, setParams] = useState({});
   const [panel, setPanel] = useState(null); // {type:'prof'|'file', id}
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -37,8 +37,10 @@ function Shell() {
   if (!me) return <Login />;
 
   const go = (t, p = {}) => { setPanel(null); setParams(p); setTab(t); window.scrollTo(0, 0); };
-  const tabs = [['dash', 'الرئيسية'], ['att', 'الحضور'], ['stu', 'الأسماء'], ['rep', 'التقارير'], ...(isAdmin ? [['adm', 'الإدارة']] : [])];
-  const cur = tabs.some((t) => t[0] === tab) ? tab : 'dash';
+  const tabs = me.role === 'servant'
+    ? [['att', 'الحضور']]
+    : [['dash', 'الرئيسية'], ['att', 'الحضور'], ['stu', 'الأسماء'], ['rep', 'التقارير'], ...(isAdmin ? [['adm', 'الإدارة']] : [])];
+  const cur = tabs.some((t) => t[0] === tab) ? tab : tabs[0]?.[0] || 'dash';
   const open = (type, id) => { setPanel({ type, id }); window.scrollTo(0, 0); };
   const ctx = { go, open, params };
   const viewKey = panel ? `${panel.type}-${panel.id}` : `${cur}-${params.edit || ''}-${params.rep || ''}`;
@@ -82,13 +84,19 @@ function Shell() {
           <span>{err}</span><button className="g" type="button" onClick={() => window.location.reload()}>إعادة المحاولة</button>
         </div>}
         <div className="app-view" key={viewKey}>
-          {panel?.type === 'prof' && <ProfileEditor id={panel.id} onClose={() => setPanel(null)} />}
-          {panel?.type === 'file' && <FileView id={panel.id} onClose={() => setPanel(null)} {...ctx} />}
-          {cur === 'dash' && <Dashboard {...ctx} />}
-          {cur === 'att' && <Attendance />}
-          {cur === 'stu' && <People key={params.edit || 'x'} {...ctx} />}
-          {cur === 'rep' && <Reports {...ctx} />}
-          {cur === 'adm' && isAdmin && <Admin {...ctx} />}
+          {panel ? (
+            panel.type === 'prof'
+              ? <ProfileEditor id={panel.id} onClose={() => setPanel(null)} />
+              : panel.type === 'file'
+                ? <FileView id={panel.id} onClose={() => setPanel(null)} {...ctx} />
+                : null
+          ) : <>
+            {cur === 'dash' && <Dashboard {...ctx} />}
+            {cur === 'att' && <Attendance />}
+            {cur === 'stu' && <People key={params.edit || 'x'} {...ctx} />}
+            {cur === 'rep' && <Reports {...ctx} />}
+            {cur === 'adm' && isAdmin && <Admin {...ctx} />}
+          </>}
         </div>
       </main>
     </>

@@ -48,12 +48,13 @@ test('a class leader cannot create an already finalized attendance record', asyn
   }));
 });
 
-test('a servant cannot create or change attendance', async () => {
+test('a servant can mark attendance for their class but cannot finalize or delete accounts', async () => {
   const db = env.authenticatedContext('servant-a').firestore();
-  await assertFails(setDoc(doc(db, 'attendance/2026-12-25_class-a'), {
+  await assertSucceeds(setDoc(doc(db, 'attendance/2026-12-25_class-a'), {
     date: '2026-12-25', classId: 'class-a', marks: { 'child-a': 'a' }, closed: false,
   }));
-  await assertFails(updateDoc(doc(db, 'attendance/2026-12-18_class-a'), { marks: { 'child-a': 'a' } }));
+  await assertSucceeds(updateDoc(doc(db, 'attendance/2026-12-18_class-a'), { marks: { 'child-a': 'a' } }));
+  await assertFails(updateDoc(doc(db, 'attendance/2026-12-18_class-a'), { closed: true }));
   await assertFails(deleteDoc(doc(db, 'members/servant-a')));
 });
 
