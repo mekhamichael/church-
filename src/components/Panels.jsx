@@ -187,28 +187,43 @@ export function FileView({ id, onClose, go }) {
   const K = ({ n, t }) => <div className="k"><b>{n}</b>{t}</div>;
   const LB = { p: 'حاضر', a: 'غائب', e: 'معتذر' };
   return (
-    <div className="card noprint">
-      <div className="row" style={{ alignItems: 'center' }}>
-        <div style={{ flex: '0 0 auto' }}><Avatar p={o.photo} n={o.name} l /></div>
-        <div style={{ minWidth: 200 }}><h2 style={{ margin: 0 }}>{o.name}{pp?.archived && <span className="chip">مؤرشف</span>}</h2><div className="note">{info.map(([k, v]) => `${k}: ${v}`).join(' · ')}</div></div>
-        {acc && isAdmin && <button className="g" onClick={() => { onClose(); go('adm', { edit: id }); }}>تعديل</button>}
-        {!acc && canSrv && <button className="g" onClick={() => go('stu', { cls: o.classId, edit: id })}>تعديل</button>}
-        <button className="g" onClick={onClose}>إغلاق</button>
+    <div className="card noprint profile-card">
+      <div className="profile-head">
+        <div className="profile-identity">
+          <div className="profile-avatar"><Avatar p={o.photo} n={o.name} l /></div>
+          <div className="profile-heading">
+            <h2 className="profile-title">{o.name}{pp?.archived && <span className="chip">مؤرشف</span>}</h2>
+            <div className="profile-details">
+              {info.map(([k, v]) => <div className="profile-detail" key={k}>
+                <span>{k}</span><strong dir={k === 'اسم المستخدم' || k === 'الموبايل' ? 'ltr' : undefined}>{v}</strong>
+              </div>)}
+            </div>
+          </div>
+        </div>
+        <div className="profile-actions">
+          {acc && isAdmin && <button className="g" onClick={() => { onClose(); go('adm', { edit: id }); }}>تعديل</button>}
+          {!acc && canSrv && <button className="g" onClick={() => go('stu', { cls: o.classId, edit: id })}>تعديل</button>}
+          <button className="g" onClick={onClose}>إغلاق</button>
+        </div>
       </div>
-      <div className="kp" style={{ marginTop: 12 }}>
+      <div className="kp profile-stats" style={{ marginTop: 16 }}>
         <K n={rec.length ? Math.round((p / rec.length) * 100) + '%' : '—'} t="نسبة الحضور" /><K n={p} t="حضور" /><K n={a} t="غياب" /><K n={e} t="اعتذار" />
         <K n={st} t="حضور متتالي حاليًا" /><K n={missN(att, { id, cls: o.classId }, all)} t="غياب متتالي حاليًا" />
       </div>
+      <section className="profile-section">
       <h3>آخر ١٢ جمعة</h3>
       <div className="chips">
         {rec.slice(-12).map((record) => { const s = recordStatus(record); return <span key={`${record.date}-${record.classId}`} className={`chip ${s === 'p' ? 'ok' : s === 'e' ? 'exc' : 'bad'}`}>{fmt(record.date)}: {LB[s] || 'غائب'}</span>; })}
         {!rec.length && <span className="note">لا توجد جمعات مسجلة بعد.</span>}
       </div>
+      </section>
+      <section className="profile-section">
       <h3>حسب الشهر</h3>
       {Object.keys(by).length ? (
         <div className="tw"><table><thead><tr><th>الشهر</th><th>حضور</th><th>غياب</th><th>اعتذار</th></tr></thead>
           <tbody>{Object.keys(by).sort().reverse().map((m) => <tr key={m}><td>{MON[+m.slice(5) - 1]} {m.slice(0, 4)}</td><td>{by[m].p}</td><td>{by[m].a}</td><td>{by[m].e}</td></tr>)}</tbody></table></div>
       ) : <div className="note">لا توجد بيانات.</div>}
+      </section>
     </div>
   );
 }

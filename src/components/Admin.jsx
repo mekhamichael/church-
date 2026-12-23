@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../store.jsx';
 import { Avatar } from '../ui.jsx';
-import { fridays, sortedClasses, className } from '../logic.js';
+import { fridays, sortedClasses, className, isFixedClassName } from '../logic.js';
 import { fmtY, ROLE, saveFile, validChurchName, validClassName, validOptionalBirthDate, validOptionalPhone, validPassword, validUser } from '../utils.js';
 import { ProfileEditor } from './Panels.jsx';
 import { CHURCH_NAME } from '../branding.js';
@@ -48,14 +48,20 @@ function validBackupShape(value) {
 
 export default function Admin({ params, open }) {
   const A = useApp();
-  const { data, session, cloudEnabled, migratePrivacy, migrateLegacyAttendance } = A;
+  const { data, session, cloudEnabled, migratePrivacy, migrateLegacyAttendance, deleteAttendanceAuditMonth } = A;
   const [as, setAs] = useState(params.edit ? 'usr' : 'cls');
   const [editId, setEditId] = useState(params.edit || '');
   const [cn, setCn] = useState('');
   const [nu, setNu] = useState({ name: '', username: '', password: '', role: 'servant', classId: '' });
   const [rp, setRp] = useState({ k: '', pw: '' });
   const [msg, setMsg] = useState('');
+  const [auditMonth, setAuditMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [auditDeleting, setAuditDeleting] = useState(false);
   const classes = sortedClasses(data), users = Object.keys(data.users).sort();
+  const auditForMonth = (data.audit || []).filter((event) => event.date?.slice(0, 7) === auditMonth);
   const adminCount = users.filter((username) => data.users[username]?.role === 'admin').length;
   const cnt = (c) => `${Object.values(data.people).filter((p) => p.classId === c).length} اسم · ${Object.values(data.users).filter((u) => u.classId === c).length} حساب`;
 
@@ -78,6 +84,18 @@ export default function Admin({ params, open }) {
     const id = await A.addClass(name);
     if (!id) return setMsg('تعذرت إضافة الفصل. تحقق من الاتصال ثم حاول مرة أخرى.');
     setCn(''); setMsg('تمت إضافة الفصل.');
+  };
+  const deleteAuditMonth = async () => {
+    if (!auditMonth || auditDeleting) return;
+    const label = new Date(`${auditMonth}-01T12:00:00`).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
+    if (!window.confirm(`حذف سجلات تغييرات الحضور الخاصة بشهر ${label} فقط؟ لن تُحذف كشوف الحضور أو الغياب الخاصة بالطلاب. هذا الحذف لا يمكن التراجع عنه.`)) return;
+    setAuditDeleting(true);
+    setMsg('');
+    const count = await deleteAttendanceAuditMonth(auditMonth);
+    setAuditDeleting(false);
+    setMsg(count === null
+      ? 'تعذر حذف سجل التغييرات. تأكد من اتصال Firebase ونشر قواعد Firestore المحدّثة.'
+      : `تم حذف ${count} سجل تغيير لشهر ${label}. كشوف حضور وغياب الطلاب لم تتغير.`);
   };
   const reset = async () => {
     if (cloudEnabled) return setMsg('غيّر كل مستخدم كلمة مروره من ملفه الشخصي.');
@@ -124,13 +142,15 @@ export default function Admin({ params, open }) {
       <div key={`${as}-${editId}`} className="interaction-transition">
       {as === 'cls' && (
         <div className="card"><h2>الفصول</h2>
-          {classes.map((c) => (
-            <div className="item" key={c}><span>{className(data, c)} <small>{cnt(c)}</small></span>
-              <button className="g" onClick={() => {
+          <p className="note">الفصول الأساسية رابعة وخامسة وسادسة ثابتة ولا يمكن حذفها. يمكن إضافة فصول أخرى عند الحاجة.</p>
+          {classes.map((c) => {
+            const fixed = isFixedClassName(className(data, c));
+            return <div className="item" key={c}><span>{className(data, c)} <small>{cnt(c)}</small></span>
+              {fixed ? <span className="chip fixed-class-label">ثابت</span> : <button className="g" onClick={() => {
                 if (Object.values(data.people).some((p) => p.classId === c) || Object.values(data.users).some((u) => u.classId === c)) return setMsg('الفصل فيه أسماء أو حسابات. انقلها أو احذفها أولًا.');
                 window.confirm(`حذف فصل ${className(data, c)}؟`) && A.delClass(c);
-              }}>حذف</button></div>
-          ))}
+              }}>حذف</button>}</div>;
+          })}
           {!classes.length && <div className="note">لا توجد فصول.</div>}
           <div className="row" style={{ marginTop: 10 }}>
             <div><label>اسم الفصل</label><input value={cn} placeholder="مثل: ثانية ابتدائي" onChange={(e) => { setCn(e.target.value); setMsg(''); }} maxLength={50} required /></div>
@@ -143,29 +163,41 @@ export default function Admin({ params, open }) {
         {editId && <ProfileEditor id={editId} onClose={() => setEditId('')} />}
         <div className="card"><h2>الحسابات</h2>
           {cloudEnabled && <p className="note">حذف الحساب هنا يزيل ملفه من البرنامج ويمنع دخوله. لحذف بريد الدخول نهائيًا من Firebase Authentication وإتاحته مجددًا، احذف المستخدم أيضًا من Firebase Console.</p>}
-          {users.map((k) => {
-            const u = data.users[k];
-            return (
-              <div className="item" key={k}><Avatar p={u.photo} n={u.name} />
-                <span>{u.name} <small>{k} · {ROLE[u.role]}{u.classId ? ' · ' + className(data, u.classId) : ''}{u.off ? ' · معطّل' : ''}</small></span>
-                <button type="button" className="g" onClick={() => open('file', k)}>الملف</button>
-                <button type="button" className="g" onClick={() => setEditId(k)}>تعديل</button>
-                {k !== session && <>
-                  <button className="g" onClick={() => A.saveUser(k, { off: !u.off })}>{u.off ? 'تفعيل' : 'تعطيل'}</button>
-                  <button className="g" onClick={async () => {
-                    if (u.role === 'admin' && adminCount <= 1) return setMsg('لا يمكن حذف آخر حساب أمين خدمة.');
-                    const prompt = cloudEnabled
-                      ? `سيُحذف ملف حساب ${u.name} من البرنامج وسيُمنع من الدخول. سيظل مستخدم تسجيل الدخول موجودًا في Firebase Auth، ويمكن حذفه منفصلًا من Firebase Console. هل تريد المتابعة؟`
-                      : `حذف حساب ${u.name} نهائيًا؟`;
-                    if (!window.confirm(prompt)) return;
-                    const deleted = await A.delUser(k);
-                    setMsg(deleted
-                      ? cloudEnabled ? 'تم حذف الحساب من البرنامج. احذف مستخدمه من Firebase Authentication إذا أردت تحرير البريد الإلكتروني.' : 'تم حذف الحساب.'
-                      : 'تعذر حذف الحساب. تحقق من الاتصال وصلاحيات Firebase ثم أعد المحاولة.');
-                  }}>حذف</button></>}
-              </div>
-            );
-          })}
+          <div className="people-grid account-grid">
+            {users.map((k) => {
+              const u = data.users[k];
+              return <article className={`people-person account-person ${u.off ? 'archived-person' : ''}`} key={k}>
+                <div className="people-person-main">
+                  <Avatar p={u.photo} n={u.name} />
+                  <div className="people-person-info">
+                    <strong>{u.name}</strong>
+                    <small className="account-username" dir="ltr">{k}</small>
+                    <small>{ROLE[u.role]}{u.classId ? ` · ${className(data, u.classId)}` : ''}</small>
+                    {u.off && <small className="archive-label">معطّل</small>}
+                  </div>
+                </div>
+                <div className="people-person-actions">
+                  <button type="button" className="g" onClick={() => open('file', k)}>الملف</button>
+                  <button type="button" className="g" onClick={() => setEditId(k)}>تعديل</button>
+                  {k !== session && <>
+                    <button type="button" className="g" onClick={() => A.saveUser(k, { off: !u.off })}>{u.off ? 'تفعيل' : 'تعطيل'}</button>
+                    <button type="button" className="g" onClick={async () => {
+                      if (u.role === 'admin' && adminCount <= 1) return setMsg('لا يمكن حذف آخر حساب أمين خدمة.');
+                      const prompt = cloudEnabled
+                        ? `سيُحذف ملف حساب ${u.name} من البرنامج وسيُمنع من الدخول. سيظل مستخدم تسجيل الدخول موجودًا في Firebase Auth، ويمكن حذفه منفصلًا من Firebase Console. هل تريد المتابعة؟`
+                        : `حذف حساب ${u.name} نهائيًا؟`;
+                      if (!window.confirm(prompt)) return;
+                      const deleted = await A.delUser(k);
+                      setMsg(deleted
+                        ? cloudEnabled ? 'تم حذف الحساب من البرنامج. احذف مستخدمه من Firebase Authentication إذا أردت تحرير البريد الإلكتروني.' : 'تم حذف الحساب.'
+                        : 'تعذر حذف الحساب. تحقق من الاتصال وصلاحيات Firebase ثم أعد المحاولة.');
+                    }}>حذف</button>
+                  </>}
+                </div>
+              </article>;
+            })}
+          </div>
+          {!users.length && <p className="note">لا توجد حسابات.</p>}
         </div>
         <div className="card"><h2>إضافة حساب</h2><div className="row">
           <div><label>الاسم</label><input value={nu.name} onChange={(e) => { setNu({ ...nu, name: e.target.value }); setMsg(''); }} minLength={2} maxLength={80} required /></div>
@@ -198,21 +230,42 @@ export default function Admin({ params, open }) {
 
       {as === 'audit' && <div className="card">
         <h2>سجل تغييرات الحضور</h2>
-        <p className="note">آخر ٢٠٠ إجراء. يُسجّل الاعتماد وإعادة الفتح وتغييرات الحالات مع الحساب والوقت.</p>
-        {data.audit?.length ? data.audit.map((event) => {
-          const actor = Object.values(data.users).find((user) => user.authId === event.actorUid);
-          const action = event.action === 'finalize' ? 'اعتماد الكشف' : event.action === 'reopen' ? 'إعادة فتح الكشف' : 'تعديل حضور';
-          const when = event.createdAt?.toDate ? event.createdAt.toDate().toLocaleString('ar-EG') : 'جارٍ تسجيل الوقت';
-          const details = (event.changes || []).slice(0, 4).map((change) => {
-            const person = data.people[change.personId] || data.users[change.personId];
-            return `${person?.name || 'اسم محذوف'}: ${MARK_NAME[change.from] || 'غير معروف'} ← ${MARK_NAME[change.to] || 'غير معروف'}`;
-          });
-          return <div className="item" key={event.id}>
-            <span>{action} · {fmtY(event.date)} <small>{className(data, event.classId)} · {actor?.name || 'حساب غير نشط'} · {when}</small>
-              {details.length > 0 && <small>{details.join('؛ ')}{event.changes.length > details.length ? `؛ و${event.changes.length - details.length} آخرين` : ''}</small>}
-            </span>
-          </div>;
-        }) : <p className="note">لا توجد تغييرات مسجلة بعد.</p>}
+        <p className="note">فلتر السجل بالشهر، أو احذف سجلات التغيير لذلك الشهر فقط. لا يؤثر الحذف على كشوف حضور أو غياب الطلاب.</p>
+        <div className="audit-log-actions">
+          <div><label htmlFor="audit-month">الشهر</label><input id="audit-month" type="month" value={auditMonth} onChange={(event) => { setAuditMonth(event.target.value); setMsg(''); }} /></div>
+          <span className="cnt">{auditForMonth.length} سجل ظاهر</span>
+          <button type="button" className="g d" disabled={auditDeleting} onClick={deleteAuditMonth}>
+            {auditDeleting ? 'جارٍ الحذف…' : 'حذف تغييرات الشهر'}
+          </button>
+        </div>
+        <p className="note audit-log-retention-note">يعرض الجدول آخر ٢٠٠ إجراء محمّلًا، بينما يبحث الحذف في كل سجلات التغيير للشهر المختار. لا تُحذف سجلات حضور أو غياب المخدومين.</p>
+        {auditForMonth.length ? <div className="tw audit-log-wrap">
+          <table className="audit-log-table" aria-label="سجل تغييرات الحضور">
+            <thead><tr><th>م</th><th>التاريخ والوقت</th><th>الفصل</th><th>الإجراء</th><th>الحساب</th><th>تفاصيل التغيير</th></tr></thead>
+            <tbody>{auditForMonth.map((event, index) => {
+              const actor = Object.values(data.users).find((user) => user.authId === event.actorUid);
+              const action = event.action === 'finalize' ? 'اعتماد الكشف' : event.action === 'reopen' ? 'إعادة فتح الكشف' : 'تعديل حضور';
+              const when = event.createdAt?.toDate
+                ? event.createdAt.toDate().toLocaleString('ar-EG')
+                : event.createdAt ? new Date(event.createdAt).toLocaleString('ar-EG') : '—';
+              const changes = event.changes || [];
+              const details = changes.slice(0, 4).map((change) => {
+                const person = data.people[change.personId] || data.users[change.personId];
+                return `${person?.name || 'اسم محذوف'}: ${MARK_NAME[change.from] || 'غير معروف'} ← ${MARK_NAME[change.to] || 'غير معروف'}`;
+              });
+              return <tr key={event.id}>
+                <td>{index + 1}</td>
+                <td>{when}</td>
+                <td>{className(data, event.classId) || '—'}</td>
+                <td>{action}<small className="audit-log-date">جمعة {fmtY(event.date)}</small></td>
+                <td>{actor?.name || 'حساب غير نشط'}</td>
+                <td className="n audit-log-details">{details.length
+                  ? `${details.join('؛ ')}${changes.length > details.length ? `؛ و${changes.length - details.length} آخرين` : ''}`
+                  : '—'}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div> : <p className="note">لا توجد سجلات تغيير ظاهرة لهذا الشهر ضمن آخر ٢٠٠ إجراء.</p>}
       </div>}
 
       {as === 'priv' && <div className="card">

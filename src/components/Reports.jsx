@@ -6,7 +6,7 @@ import { cairoToday, fmt, fmtY, MON, monthLabel, saveFile } from '../utils.js';
 import { CHURCH_NAME } from '../branding.js';
 
 const GROUPS = [
-  ['الحضور', [['sheet', 'كشف الحضور الشهري'], ['absent', 'كشف غياب جمعة'], ['four', '٤ أسابيع متتالية'], ['stats', 'نسب الحضور']]],
+  ['الحضور', [['sheet', 'كشف الحضور الشهري'], ['log', 'سجل الحضور'], ['absent', 'كشف غياب جمعة'], ['four', '٤ أسابيع متتالية'], ['stats', 'نسب الحضور']]],
   ['المتابعة', [['follow', 'الافتقاد']]],
   ['البيانات', [['dir', 'دليل الأسماء'], ['bday', 'أعياد الميلاد']]],
 ];
@@ -72,7 +72,7 @@ export default function Reports({ params }) {
   const recd = all.filter((d) => Object.keys(data.classes).some((c) => att[d + '_' + c]));
   const afd = all.includes(S.af) ? S.af : recd[recd.length - 1] || all[all.length - 1];
   const cls = isAdmin ? S.rc : me.classId;
-  const rl = canSrv ? S.role : 'm';
+  const rl = canSrv && r !== 'log' ? S.role : (canSrv ? 'all' : 'm');
   const mine = (withS) => rosterItems(data, { cls, withServants: withS });
   let its = mine(canSrv);
   if (rl !== 'all') its = its.filter((x) => x.role === rl);
@@ -101,13 +101,29 @@ export default function Reports({ params }) {
         });
         return [i + 1, it.name, RL(it.role), ...cells, p, a];
       });
-      return <div key={c}><h3>{className(data, c)}</h3>
+      return <div className="report-table-section" key={c}><h3>{className(data, c)}</h3>
         <Tbl head={['م', 'الاسم', 'الفئة', ...fs.map((d) => fmt(d, { day: 'numeric' })), 'مرات الحضور للاسم', 'مرات الغياب للاسم']} rows={rows} /></div>;
     });
     body = <>
       {sections}
       <p className="note">أعداد الحضور والغياب في كل صف تخص الاسم نفسه خلال الشهر. ✓ حاضر · ✗ غائب · ع معتذر · — لم تُسجّل الحالة.</p>
     </>;
+  } else if (r === 'log') {
+    title = 'سجل الحضور';
+    const records = Object.values(att)
+      .filter((record) => record?.date && record.classId && (cls === 'all' || record.classId === cls))
+      .sort((a, b) => b.date.localeCompare(a.date) || className(data, a.classId).localeCompare(className(data, b.classId), 'ar'));
+    const rows = records.map((record, index) => {
+      const marks = Object.values(record.marks || {});
+      const present = marks.filter((mark) => mark === 'p').length;
+      const absent = marks.filter((mark) => mark === 'a').length;
+      const excused = marks.filter((mark) => mark === 'e').length;
+      return [index + 1, fmtY(record.date), className(data, record.classId) || '—', present + absent + excused, present, absent, excused, record.closed ? 'معتمد' : 'مفتوح'];
+    });
+    n = rows.length;
+    body = rows.length
+      ? <Tbl head={['م', 'تاريخ الجمعة', 'الفصل', 'أسماء مسجلة', 'حاضر', 'غائب', 'معتذر', 'حالة الكشف']} rows={rows} />
+      : <div className="empty">لا توجد كشوف حضور مسجلة لهذا الفصل.</div>;
   } else if (r === 'absent') {
     title = 'كشف الغياب'; per = fmtY(afd);
     const rows = its.filter((it) => sts(afd, it) === 'a')
@@ -171,12 +187,18 @@ export default function Reports({ params }) {
   const dopt = all.map((d) => [d, fmtY(d)]);
   return (
     <>
-      <div className="card noprint">
-        {GROUPS.map(([g, list]) => (
-          <div className="grp" key={g}><b>{g}</b>
-            {list.map(([k, t]) => <button key={k} className={`tb ${r === k ? 'on' : ''}`} onClick={() => up({ rep: k })}>{t}</button>)}</div>
-        ))}
-        <div className="row" style={{ marginTop: 6 }}>
+      <div className="card noprint reports-controls">
+        <div className="reports-picker">
+          {GROUPS.map(([g, list]) => (
+            <section className="report-group" key={g}>
+              <b className="report-group-title">{g}</b>
+              <div className="report-options">
+                {list.map(([k, t]) => <button key={k} className={`tb ${r === k ? 'on' : ''}`} aria-pressed={r === k} onClick={() => up({ rep: k })}>{t}</button>)}
+              </div>
+            </section>
+          ))}
+        </div>
+        <div className="row report-filters">
           {isAdmin && <Sel label="الفصل" v={S.rc} on={(v) => up({ rc: v })} o={[['all', 'كل الفصول'], ...sortedClasses(data).map((c) => [c, className(data, c)])]} />}
           {canSrv && <Sel label="الفئة" v={rl} on={(v) => up({ role: v })} o={[['all', 'الكل'], ['m', 'المخدومين'], ['s', 'الخدام']]} />}
           {r === 'sheet' && <Sel label="الشهر" v={sm || ''} on={(v) => up({ fm: v })} o={monthOpts} />}
@@ -188,16 +210,18 @@ export default function Reports({ params }) {
           {r === 'follow' && <Sel label="غاب آخر" v={S.th} on={(v) => up({ th: v })} o={[['2', 'جمعتين أو أكثر'], ['3', '٣ جمعات أو أكثر'], ['4', '٤ جمعات أو أكثر']]} />}
           {r === 'bday' && <Sel label="الشهر" v={S.mo} on={(v) => up({ mo: v })} o={MON.map((m, i) => [String(i + 1), m])} />}
         </div>
-        <div className="row" style={{ marginTop: 12 }}>
+        <div className="row report-actions">
           <button className="b" onClick={() => window.print()}>🖨 طباعة</button>
           <button className="g" onClick={csv}>حفظ CSV / Excel</button>
         </div>
       </div>
-      <div key={[r, S.rc, rl, fm, sm, rf, rt, afd, S.th, S.mo].join('|')} className="card interaction-transition" id="rpt">
+      <div key={[r, S.rc, rl, fm, sm, rf, rt, afd, S.th, S.mo].join('|')} className="card interaction-transition report-result" id="rpt">
         <div className="pt"><h1>{data.cfg.org || CHURCH_NAME}</h1><h2>{title}</h2><p>{sub} · {today}</p></div>
-        <h2 className="sc">{title}{n != null && <span className="cnt"> ({n})</span>}</h2>
-        <p className="cnt sc" style={{ margin: '-6px 0 10px' }}>{sub}</p>
-        {body}
+        <div className="report-result-heading sc">
+          <div><h2>{title}</h2><p>{sub}</p></div>
+          {n != null && <span className="report-count">{n} سجل</span>}
+        </div>
+        <div className="report-result-body">{body}</div>
         <div className="pt sg"><span>أمين الفصل: ....................</span><span>أمين الخدمة: ....................</span></div>
       </div>
     </>

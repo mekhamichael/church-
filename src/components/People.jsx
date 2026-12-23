@@ -176,6 +176,27 @@ export default function People({ params, open }) {
         <select value={cls} onChange={(event) => { setCls(event.target.value); setSearch(''); setCsvPreview(null); startEdit(''); }}>
           {classes.map((classId) => <option key={classId} value={classId}>{className(data, classId)}</option>)}
         </select></div>}
+      {canSrv && <div key={`${cls}-${edit || 'new'}`} className="card interaction-transition people-edit-form">
+        <h2>{edit ? 'تعديل بيانات' : 'إضافة اسم'}</h2>
+        {msg && <p className="note validation-message" role="status">{msg}</p>}
+        <div className="row">
+          <div style={{ flex: '0 0 auto' }}>
+            <Avatar p={photo !== undefined ? photo : e.photo} n={f.name} l />
+            <label className="g" style={{ display: 'block', marginTop: 6, cursor: 'pointer', textAlign: 'center' }}>
+              اختيار صورة<input type="file" accept="image/*" hidden onChange={async (event) => event.target.files[0] && setPhoto(await resizePhoto(event.target.files[0]))} />
+            </label>
+          </div>
+          <div><label>الاسم</label><input value={f.name} onChange={set('name')} minLength={2} maxLength={80} required /></div>
+          <div><label>تاريخ الميلاد (اختياري)</label><input type="date" value={f.birth} onChange={set('birth')} /></div>
+          <div><label>النوع</label><select value={f.kind} onChange={set('kind')}><option value="m">مخدوم</option><option value="s">خادم (بدون حساب دخول)</option></select></div>
+          <div><label>موبايل ولي الأمر (اختياري)</label><input inputMode="tel" value={f.phone} onChange={set('phone')} maxLength={20} /></div>
+          {isAdmin && <div><label>الفصل الحالي</label><select value={f.classId || cls} onChange={set('classId')}>{classes.map((classId) => <option key={classId} value={classId}>{className(data, classId)}</option>)}</select>
+            {edit && f.classId !== e.classId && <small className="note">سيُنقل الاسم، ويظل سجل الحضور السابق ظاهرًا للأمين.</small>}
+          </div>}
+          <button className="b" onClick={save}>{edit ? 'حفظ' : 'إضافة'}</button>
+          {edit && <button className="g" onClick={() => startEdit('')}>إلغاء</button>}
+        </div>
+      </div>}
       <div className="card interaction-transition">
         <div className="people-toolbar">
           <div><h2>أسماء فصل {className(data, cls)} <span className="cnt">({ids.length + staff.length})</span></h2><p className="note">تظهر أسماء المخدومين والخدام المرتبطين بالفصل. الأسماء المؤرشفة لا تدخل في كشوف الحضور الجديدة، وسجلها محفوظ.</p></div>
@@ -191,16 +212,18 @@ export default function People({ params, open }) {
                 <div className="people-person-info">
                   <strong>{person.name}{person.kind === 's' && <small> (خادم)</small>}</strong>
                   {person.archived && <small className="archive-label">مؤرشف</small>}
-                  {canSrv && data.privatePeople[id]?.phone && <small dir="auto">{data.privatePeople[id].phone}</small>}
-                  {canSrv && data.privatePeople[id]?.birth && <small>🎂 {fmtY(data.privatePeople[id].birth)}</small>}
+                  {canSrv && <small dir="auto">{data.privatePeople[id]?.phone || 'لم يتم الرصد'}</small>}
+                  {canSrv && <small>🎂 {data.privatePeople[id]?.birth ? fmtY(data.privatePeople[id].birth) : 'لم يتم الرصد'}</small>}
                 </div>
               </div>
-              <div className="people-person-actions">
-                {(person.kind !== 's' || canSrv) && <button className="g" onClick={() => open('file', id)}>الملف</button>}
-                {canSrv && <>
+              <div className="people-person-actions people-student-actions">
+                <div className={`people-person-action-row ${canSrv ? '' : 'single'}`}>
+                  {(person.kind !== 's' || canSrv) && <button className="g" onClick={() => open('file', id)}>الملف</button>}
+                  {canSrv && <button className="g" onClick={() => toggleArchive(id)}>{person.archived ? 'استعادة' : 'أرشفة'}</button>}
+                </div>
+                {canSrv && <div className="people-person-action-row single">
                   <button className="g" onClick={() => startEdit(id)}>تعديل</button>
-                  <button className="g" onClick={() => toggleArchive(id)}>{person.archived ? 'استعادة' : 'أرشفة'}</button>
-                </>}
+                </div>}
               </div>
             </article>;
           })}
@@ -222,27 +245,6 @@ export default function People({ params, open }) {
         {!ids.length && !staff.length && <div className="note">{search ? 'لا توجد أسماء مطابقة للبحث.' : showArchived ? 'لا توجد أسماء في هذا العرض.' : 'لا توجد أسماء نشطة في الفصل.'}</div>}
       </div>
       {canSrv && <>
-        <div key={`${cls}-${edit || 'new'}`} className="card interaction-transition">
-          <h2>{edit ? 'تعديل بيانات' : 'إضافة اسم'}</h2>
-          {msg && <p className="note validation-message" role="status">{msg}</p>}
-          <div className="row">
-            <div style={{ flex: '0 0 auto' }}>
-              <Avatar p={photo !== undefined ? photo : e.photo} n={f.name} l />
-              <label className="g" style={{ display: 'block', marginTop: 6, cursor: 'pointer', textAlign: 'center' }}>
-                اختيار صورة<input type="file" accept="image/*" hidden onChange={async (event) => event.target.files[0] && setPhoto(await resizePhoto(event.target.files[0]))} />
-              </label>
-            </div>
-            <div><label>الاسم</label><input value={f.name} onChange={set('name')} minLength={2} maxLength={80} required /></div>
-            <div><label>تاريخ الميلاد (اختياري)</label><input type="date" value={f.birth} onChange={set('birth')} /></div>
-            <div><label>النوع</label><select value={f.kind} onChange={set('kind')}><option value="m">مخدوم</option><option value="s">خادم (بدون حساب دخول)</option></select></div>
-            <div><label>موبايل ولي الأمر (اختياري)</label><input inputMode="tel" value={f.phone} onChange={set('phone')} maxLength={20} /></div>
-            {isAdmin && <div><label>الفصل الحالي</label><select value={f.classId || cls} onChange={set('classId')}>{classes.map((classId) => <option key={classId} value={classId}>{className(data, classId)}</option>)}</select>
-              {edit && f.classId !== e.classId && <small className="note">سيُنقل الاسم، ويظل سجل الحضور السابق ظاهرًا للأمين.</small>}
-            </div>}
-            <button className="b" onClick={save}>{edit ? 'حفظ' : 'إضافة'}</button>
-            {edit && <button className="g" onClick={() => startEdit('')}>إلغاء</button>}
-          </div>
-        </div>
         <div className="card">
           <h2>استيراد أسماء من CSV</h2>
           <p className="note">اختر الفصل أولًا، ثم ملف CSV بعناوين أعمدة مثل: الاسم، موبايل ولي الأمر، تاريخ الميلاد، النوع. يراجع النظام التكرار والتواريخ قبل الإضافة، بحد أقصى ٢٠٠ اسم في الملف.</p>

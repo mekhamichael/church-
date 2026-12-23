@@ -2,12 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { hash, passwordSalt, uid, verifyHash } from './utils.js';
 import { auth, cloudEnabled } from './firebase.js';
 import { CHURCH_NAME } from './branding.js';
+import { isFixedClassName } from './logic.js';
 import {
   addCloudClass,
   changeCloudPassword,
   closeCloudAttendance,
   createCloudMember,
   deleteCloudMember,
+  deleteCloudAttendanceAuditMonth,
   getCloudMember,
   getSetupStatus,
   importCloudBackup,
@@ -190,8 +192,10 @@ export function AppProvider({ children }) {
       return id;
     }),
     delClass: (id) => run(async () => {
+      if (isFixedClassName(data.classes[id]?.name)) return false;
       if (cloudEnabled) await removeCloudClass(id);
       setData((d) => ({ ...d, classes: omit(d.classes, id) }));
+      return true;
     }),
     saveUser: (un, u) => run(async () => {
       const old = data.users[un] || {};
@@ -271,6 +275,14 @@ export function AppProvider({ children }) {
         return { ...d, att: { ...d.att, [key]: { ...d.att[key], date, classId: cls, closed: !!closed } },
           audit: cloudEnabled ? d.audit : [event, ...d.audit].slice(0, 200) };
       });
+    }),
+    deleteAttendanceAuditMonth: (month) => run(async () => {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Invalid audit month.');
+      if (cloudEnabled) return deleteCloudAttendanceAuditMonth(month);
+      const remaining = data.audit.filter((event) => !event.date?.startsWith(`${month}-`));
+      const deleted = data.audit.length - remaining.length;
+      setData((d) => ({ ...d, audit: d.audit.filter((event) => !event.date?.startsWith(`${month}-`)) }));
+      return deleted;
     }),
     migratePrivacy: () => run(async () => {
       const affected = cloudEnabled ? await migrateCloudPeoplePrivacy() : Object.entries(data.people).filter(([, p]) => 'addr' in p || 'phone' in p || 'birth' in p).length;

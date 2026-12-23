@@ -16,8 +16,23 @@ export const held = (cfg) => fridays(cfg.start).filter((d) => !cfg.off.includes(
 export const marksOf = (att, d, c) => att[d + '_' + c]?.marks || {};
 export const status = (att, d, it) => marksOf(att, d, it.cls)[it.id] || '';
 export const className = (data, id) => data.classes[id]?.name || '';
+export const isFixedClassName = (name) => {
+  const normalized = String(name || '').normalize('NFKC').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[\u064B-\u065F\u0670\s]/g, '');
+  return ['رابع', 'خامس', 'سادس'].some((stage) => normalized.includes(stage));
+};
+const classRank = (name) => {
+  const normalized = name.normalize('NFKC').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
+  if (normalized.includes('رابع')) return 0;
+  if (normalized.includes('خامس')) return 1;
+  if (normalized.includes('سادس')) return 2;
+  return 3;
+};
 export const sortedClasses = (data) =>
-  Object.keys(data.classes).sort((a, b) => data.classes[a].name.localeCompare(data.classes[b].name, 'ar'));
+  Object.keys(data.classes).sort((a, b) => {
+    const nameA = data.classes[a].name || '';
+    const nameB = data.classes[b].name || '';
+    return classRank(nameA) - classRank(nameB) || nameA.localeCompare(nameB, 'ar');
+  });
 
 // آخر عدد جمعات متتالية غاب فيها (من آخر جمعة سُجّل فيها حضور الفصل)
 export function missN(att, it, all) {

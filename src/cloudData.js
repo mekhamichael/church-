@@ -259,6 +259,29 @@ export async function closeCloudAttendance(date, classId, closed) {
   });
 }
 
+export async function deleteCloudAttendanceAuditMonth(month) {
+  if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('Invalid attendance audit month.');
+  const [year, monthNumber] = month.split('-').map(Number);
+  const startDate = `${month}-01`;
+  const endDate = new Date(Date.UTC(year, monthNumber, 1)).toISOString().slice(0, 10);
+  let deleted = 0;
+  while (true) {
+    const snap = await getDocs(query(
+      collection(db, 'attendanceAudit'),
+      where('date', '>=', startDate),
+      where('date', '<', endDate),
+      limit(450),
+    ));
+    if (!snap.size) break;
+    const batch = writeBatch(db);
+    snap.docs.forEach((item) => batch.delete(item.ref));
+    await batch.commit();
+    deleted += snap.size;
+    if (snap.size < 450) break;
+  }
+  return deleted;
+}
+
 export async function migrateCloudPeoplePrivacy() {
   const snap = await getDocs(collection(db, 'people'));
   const docs = snap.docs.filter((item) => {
