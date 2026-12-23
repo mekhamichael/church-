@@ -182,27 +182,42 @@ export default function People({ params, open }) {
           <div className="people-search"><label htmlFor="people-search">بحث بالاسم</label><input id="people-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="اكتب اسمًا للبحث" /></div>
         </div>
         {canSrv && <label className="archived-toggle"><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} /> إظهار المؤرشفين</label>}
-        {ids.map((id) => {
-          const person = data.people[id];
-          return <div className={`item ${person.archived ? 'archived-person' : ''}`} key={id}>
-            <Avatar p={person.photo} n={person.name} />
-            <span>{person.name}{person.kind === 's' && <small> (خادم)</small>}{person.archived && <small className="archive-label"> · مؤرشف</small>}<br />
-              <small>{canSrv ? data.privatePeople[id]?.phone || '' : ''} {canSrv && data.privatePeople[id]?.birth ? '🎂 ' + fmtY(data.privatePeople[id].birth) : ''}</small>
-            </span>
-            {(person.kind !== 's' || canSrv) && <button className="g" onClick={() => open('file', id)}>الملف</button>}
-            {canSrv && <>
-              <button className="g" onClick={() => startEdit(id)}>تعديل</button>
-              <button className="g" onClick={() => toggleArchive(id)}>{person.archived ? 'استعادة' : 'أرشفة'}</button>
-            </>}
-          </div>;
-        })}
+        <div className="people-grid">
+          {ids.map((id) => {
+            const person = data.people[id];
+            return <article className={`people-person ${person.archived ? 'archived-person' : ''}`} key={id}>
+              <div className="people-person-main">
+                <Avatar p={person.photo} n={person.name} />
+                <div className="people-person-info">
+                  <strong>{person.name}{person.kind === 's' && <small> (خادم)</small>}</strong>
+                  {person.archived && <small className="archive-label">مؤرشف</small>}
+                  {canSrv && data.privatePeople[id]?.phone && <small dir="auto">{data.privatePeople[id].phone}</small>}
+                  {canSrv && data.privatePeople[id]?.birth && <small>🎂 {fmtY(data.privatePeople[id].birth)}</small>}
+                </div>
+              </div>
+              <div className="people-person-actions">
+                {(person.kind !== 's' || canSrv) && <button className="g" onClick={() => open('file', id)}>الملف</button>}
+                {canSrv && <>
+                  <button className="g" onClick={() => startEdit(id)}>تعديل</button>
+                  <button className="g" onClick={() => toggleArchive(id)}>{person.archived ? 'استعادة' : 'أرشفة'}</button>
+                </>}
+              </div>
+            </article>;
+          })}
+        </div>
         {staff.length > 0 && <>
           <h3 className="sec">الخدام ({staff.length})</h3>
-          {staff.map(([username, user]) => <div className="item" key={`account-${username}`}>
-            <Avatar p={user.photo} n={user.name} />
-            <span className="people-staff-meta"><strong>{user.name}</strong><small>{ROLE[user.role]}</small></span>
-            <button type="button" className="g" onClick={() => open('file', username)}>الملف</button>
-          </div>)}
+          <div className="people-grid people-staff-grid">
+            {staff.map(([username, user]) => <article className="people-person" key={`account-${username}`}>
+              <div className="people-person-main">
+                <Avatar p={user.photo} n={user.name} />
+                <div className="people-person-info"><strong>{user.name}</strong><small>{ROLE[user.role]}</small></div>
+              </div>
+              <div className="people-person-actions">
+                <button type="button" className="g" onClick={() => open('file', username)}>الملف</button>
+              </div>
+            </article>)}
+          </div>
         </>}
         {!ids.length && !staff.length && <div className="note">{search ? 'لا توجد أسماء مطابقة للبحث.' : showArchived ? 'لا توجد أسماء في هذا العرض.' : 'لا توجد أسماء نشطة في الفصل.'}</div>}
       </div>
