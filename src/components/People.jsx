@@ -89,6 +89,7 @@ export default function People({ params, open }) {
   const [photo, setPhoto] = useState(undefined);
   const [msg, setMsg] = useState('');
   const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState('all');
   const [showArchived, setShowArchived] = useState(false);
   const [csvPreview, setCsvPreview] = useState(null);
   const [csvMessage, setCsvMessage] = useState('');
@@ -97,13 +98,14 @@ export default function People({ params, open }) {
   const ids = useMemo(() => Object.keys(data.people).filter((id) => {
     const person = data.people[id];
     return person.classId === cls && (showArchived || person.archived !== true) &&
+      (kindFilter === 'all' || (kindFilter === 's' ? person.kind === 's' : person.kind !== 's')) &&
       (person.name || '').toLocaleLowerCase('ar').includes(search.trim().toLocaleLowerCase('ar'));
-  }).sort((a, b) => data.people[a].name.localeCompare(data.people[b].name, 'ar')), [data.people, cls, search, showArchived]);
+  }).sort((a, b) => data.people[a].name.localeCompare(data.people[b].name, 'ar')), [data.people, cls, search, showArchived, kindFilter]);
   const staff = useMemo(() => Object.entries(data.users)
-    .filter(([, user]) => user.role !== 'admin' && !user.off && user.classId === cls &&
+    .filter(([, user]) => (kindFilter === 'all' || kindFilter === 's') && user.role !== 'admin' && !user.off && user.classId === cls &&
       (user.name || '').toLocaleLowerCase('ar').includes(search.trim().toLocaleLowerCase('ar')))
     .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'ar')),
-  [data.users, cls, search]);
+  [data.users, cls, search, kindFilter]);
 
   const startEdit = (id) => {
     const person = data.people[id] || {};
@@ -200,7 +202,12 @@ export default function People({ params, open }) {
       <div className="card interaction-transition">
         <div className="people-toolbar">
           <div><h2>أسماء فصل {className(data, cls)} <span className="cnt">({ids.length + staff.length})</span></h2><p className="note">تظهر أسماء المخدومين والخدام المرتبطين بالفصل. الأسماء المؤرشفة لا تدخل في كشوف الحضور الجديدة، وسجلها محفوظ.</p></div>
-          <div className="people-search"><label htmlFor="people-search">بحث بالاسم</label><input id="people-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="اكتب اسمًا للبحث" /></div>
+          <div className="people-tools">
+            <div className="people-search"><label htmlFor="people-search">بحث بالاسم</label><input id="people-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="اكتب اسمًا للبحث" /></div>
+            <div className="people-kind-filter"><label htmlFor="people-kind-filter">الفئة</label><select id="people-kind-filter" value={kindFilter} onChange={(event) => setKindFilter(event.target.value)}>
+              <option value="all">الكل</option><option value="s">الخدام</option><option value="m">المخدومون</option>
+            </select></div>
+          </div>
         </div>
         {canSrv && <label className="archived-toggle"><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} /> إظهار المؤرشفين</label>}
         <div className="people-grid">
@@ -242,7 +249,7 @@ export default function People({ params, open }) {
             </article>)}
           </div>
         </>}
-        {!ids.length && !staff.length && <div className="note">{search ? 'لا توجد أسماء مطابقة للبحث.' : showArchived ? 'لا توجد أسماء في هذا العرض.' : 'لا توجد أسماء نشطة في الفصل.'}</div>}
+        {!ids.length && !staff.length && <div className="note">{search ? 'لا توجد أسماء مطابقة للبحث والفلتر.' : kindFilter === 's' ? 'لا يوجد خدام مطابقون للفلتر في هذا الفصل.' : kindFilter === 'm' ? 'لا يوجد مخدومون مطابقون للفلتر في هذا الفصل.' : showArchived ? 'لا توجد أسماء في هذا العرض.' : 'لا توجد أسماء نشطة في الفصل.'}</div>}
       </div>
       {canSrv && <>
         <div className="card">

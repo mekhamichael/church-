@@ -212,7 +212,11 @@ button:not(:disabled):active,label.g:active{animation:app-button-tap .32s ease-o
 .offline-banner{margin:0 0 12px;padding:9px 12px;border:1px solid var(--bad);border-radius:10px;background:var(--badbg);color:var(--bad);font-size:.86rem}
 .people-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:8px}
 .people-toolbar h2{margin-bottom:3px}
+.people-tools{display:grid;grid-template-columns:minmax(180px,1fr) minmax(130px,.75fr);align-items:end;gap:10px;flex:0 1 440px;min-width:0}
+.people-tools>*{min-width:0}
 .people-search{flex:0 1 280px}
+.people-kind-filter label{margin-bottom:4px}
+.people-kind-filter select{min-height:42px}
 .archived-toggle{display:flex;align-items:center;gap:8px;margin:0 0 8px;width:max-content;color:var(--ink)}
 .archived-toggle input{width:auto;accent-color:var(--acc)}
 .archived-person{opacity:.76}
@@ -315,6 +319,7 @@ button:not(:disabled):active,label.g:active{animation:app-button-tap .32s ease-o
   main .tw>table:not(.at){min-width:520px}
   .people-toolbar{display:grid;gap:8px;margin-bottom:12px}
   .people-toolbar h2{margin-bottom:4px}
+  .people-tools{grid-template-columns:minmax(0,1fr) minmax(125px,.7fr);gap:8px}
   .people-search{margin:0;max-width:none}
   .people-search input{margin-top:3px}
   .item{gap:8px;padding:10px 0}
@@ -336,6 +341,7 @@ button:not(:disabled):active,label.g:active{animation:app-button-tap .32s ease-o
   .app-nav{inset-inline:7px}
   .app-nav button{font-size:.66rem}
   .app-main{padding-inline:9px}
+  .people-tools{grid-template-columns:minmax(0,1fr)}
   .card{padding:13px;border-radius:16px}
   .attendance-summary{padding:13px}
   .attendance-total{gap:5px;padding:9px 8px}

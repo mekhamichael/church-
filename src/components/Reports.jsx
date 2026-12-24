@@ -102,7 +102,7 @@ export default function Reports({ params }) {
         return [i + 1, it.name, RL(it.role), ...cells, p, a];
       });
       return <div className="report-table-section" key={c}><h3>{className(data, c)}</h3>
-        <Tbl head={['م', 'الاسم', 'الفئة', ...fs.map((d) => fmt(d, { day: 'numeric' })), 'مرات الحضور للاسم', 'مرات الغياب للاسم']} rows={rows} /></div>;
+        <Tbl head={['م', 'الاسم', 'الفئة', ...fs.map((d) => fmt(d, { day: 'numeric', month: 'numeric' })), 'مرات الحضور للاسم', 'مرات الغياب للاسم']} rows={rows} /></div>;
     });
     body = <>
       {sections}
