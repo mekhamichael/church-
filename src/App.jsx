@@ -1,17 +1,23 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { AppProvider, useApp } from './store.jsx';
 import { ROLE } from './utils.js';
 import { className } from './logic.js';
-import Login from './components/Login.jsx';
-import Dashboard from './components/Dashboard.jsx';
-import Attendance from './components/Attendance.jsx';
-import People from './components/People.jsx';
-import Reports from './components/Reports.jsx';
-import Admin from './components/Admin.jsx';
-import { ProfileEditor, FileView } from './components/Panels.jsx';
 import { CHURCH_NAME } from './branding.js';
 import { cloudConfigurationMissing } from './firebase.js';
 import archangelImage from './assets/archangel-michael.jpg';
+
+const Login = lazy(() => import('./components/Login.jsx'));
+const Dashboard = lazy(() => import('./components/Dashboard.jsx'));
+const Attendance = lazy(() => import('./components/Attendance.jsx'));
+const People = lazy(() => import('./components/People.jsx'));
+const Reports = lazy(() => import('./components/Reports.jsx'));
+const Admin = lazy(() => import('./components/Admin.jsx'));
+const ProfileEditor = lazy(() => import('./components/Panels.jsx').then((module) => ({ default: module.ProfileEditor })));
+const FileView = lazy(() => import('./components/Panels.jsx').then((module) => ({ default: module.FileView })));
+
+function PageLoading() {
+  return <div className="card page-loading" role="status" aria-live="polite">جار تحميل الصفحة…</div>;
+}
 
 function Shell() {
   const { data, me, isAdmin, logout, err } = useApp();
@@ -34,7 +40,7 @@ function Shell() {
   }, []);
 
   if (cloudConfigurationMissing) return <main className="setup-blocker"><div className="card" role="alert"><h2>إعداد Firebase غير مكتمل</h2><p>لم يتم تحميل إعدادات Firebase لنسخة الموقع. أضف متغيرات Firebase في إعدادات النشر ثم أعد البناء. لم يتم تشغيل وضع التخزين المحلي حفاظًا على تزامن البيانات.</p></div></main>;
-  if (!me) return <Login />;
+  if (!me) return <Suspense fallback={<main className="login-page"><PageLoading /></main>}><Login /></Suspense>;
 
   const go = (t, p = {}) => { setPanel(null); setParams(p); setTab(t); window.scrollTo(0, 0); };
   const tabs = me.role === 'servant'
@@ -84,19 +90,21 @@ function Shell() {
           <span>{err}</span><button className="g" type="button" onClick={() => window.location.reload()}>إعادة المحاولة</button>
         </div>}
         <div className="app-view" key={viewKey}>
-          {panel ? (
-            panel.type === 'prof'
-              ? <ProfileEditor id={panel.id} onClose={() => setPanel(null)} />
-              : panel.type === 'file'
-                ? <FileView id={panel.id} onClose={() => setPanel(null)} {...ctx} />
-                : null
-          ) : <>
-            {cur === 'dash' && <Dashboard {...ctx} />}
-            {cur === 'att' && <Attendance />}
-            {cur === 'stu' && <People key={params.edit || 'x'} {...ctx} />}
-            {cur === 'rep' && <Reports {...ctx} />}
-            {cur === 'adm' && isAdmin && <Admin {...ctx} />}
-          </>}
+          <Suspense fallback={<PageLoading />}>
+            {panel ? (
+              panel.type === 'prof'
+                ? <ProfileEditor id={panel.id} onClose={() => setPanel(null)} />
+                : panel.type === 'file'
+                  ? <FileView id={panel.id} onClose={() => setPanel(null)} {...ctx} />
+                  : null
+            ) : <>
+              {cur === 'dash' && <Dashboard {...ctx} />}
+              {cur === 'att' && <Attendance />}
+              {cur === 'stu' && <People key={params.edit || 'x'} {...ctx} />}
+              {cur === 'rep' && <Reports {...ctx} />}
+              {cur === 'adm' && isAdmin && <Admin {...ctx} />}
+            </>}
+          </Suspense>
         </div>
       </main>
     </>

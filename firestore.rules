@@ -155,7 +155,12 @@ service cloud.firestore {
     }
 
     match /attendance/{recordId} {
-      allow get, list: if activeMember() && (
+      allow get: if activeMember() && (
+        isAdmin() ||
+        recordId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_' + member().classId + '$') ||
+        resource.data.classId == member().classId
+      );
+      allow list: if activeMember() && (
         isAdmin() || resource.data.classId == member().classId
       );
       allow create: if activeMember() && validAttendance(recordId, request.resource.data) &&

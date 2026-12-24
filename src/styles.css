@@ -149,6 +149,7 @@ label.g:active{transform:translateY(1px) scale(.98)}
 button:disabled{cursor:not-allowed;opacity:.62}
 input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(185,133,42,.14)}
 .app-view{transform-origin:top center;animation:app-view-enter .28s cubic-bezier(.2,.7,.2,1) both}
+.page-loading{min-height:96px;display:grid;place-items:center;color:var(--mute);font-weight:700}
 .app-view>.card,.app-view>.empty{animation:app-section-enter .34s cubic-bezier(.2,.7,.2,1) both}
 .app-view>:nth-child(2){animation-delay:.04s}
 .app-view>:nth-child(3){animation-delay:.08s}

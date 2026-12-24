@@ -4,7 +4,6 @@ import legacy from '@vitejs/plugin-legacy';
 export default defineConfig({
   plugins: [react(), legacy({
     targets: ['chrome 61'],
-    renderModernChunks: false,
   })],
   base: './',
   // Avoid an unreplaced Vite dev-client placeholder in environments where
