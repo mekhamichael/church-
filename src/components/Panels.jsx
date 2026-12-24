@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { Avatar } from '../ui.jsx';
 import { held, status, missN, sortedClasses, className } from '../logic.js';
@@ -9,6 +9,7 @@ import { cloudTotpFactors, finishCloudTotpEnrollment, reauthenticateCloudUser, r
 export function ProfileEditor({ id, onClose }) {
   const { data, me, isAdmin, saveUser, setPassword, changePassword, cloudEnabled } = useApp();
   const u = data.users[id];
+  const editorRef = useRef(null);
   const [f, setF] = useState({ name: u?.name || '', role: u?.role || 'servant', classId: u?.classId || '', birth: u?.birth || '' });
   const [photo, setPhoto] = useState(undefined);
   const [pw, setPw] = useState({ old: '', next: '' });
@@ -17,6 +18,13 @@ export function ProfileEditor({ id, onClose }) {
   const [totpCode, setTotpCode] = useState('');
   const [mfaPassword, setMfaPassword] = useState('');
   const [msg, setMsg] = useState('');
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => editorRef.current?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    }));
+    return () => cancelAnimationFrame(frame);
+  }, [id]);
   if (!u || !(isAdmin || id === me.username)) return null;
   const self = id === me.username;
 
@@ -99,7 +107,7 @@ export function ProfileEditor({ id, onClose }) {
   };
 
   return (
-    <div className="card noprint">
+    <div ref={editorRef} className="card noprint profile-editor-card">
       <h2>{u.name}: تعديل البيانات</h2>
       {isAdmin && (
         <div className="row" style={{ marginBottom: 12 }}>

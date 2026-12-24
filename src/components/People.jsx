@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { Avatar, Empty } from '../ui.jsx';
 import { sortedClasses, className } from '../logic.js';
@@ -83,6 +83,7 @@ export default function People({ params, open }) {
   const [cls0, setCls] = useState(params.cls || '');
   const cls = isAdmin ? (data.classes[cls0] ? cls0 : classes[0]) : me.classId;
   const [edit, setEdit] = useState(params.edit || '');
+  const editFormRef = useRef(null);
   const e = data.people[edit] || {};
   const privateE = data.privatePeople[edit] || {};
   const [f, setF] = useState({ name: e.name || '', phone: privateE.phone || '', birth: privateE.birth || '', kind: e.kind === 's' ? 's' : 'm', classId: e.classId || cls || '' });
@@ -94,6 +95,15 @@ export default function People({ params, open }) {
   const [csvPreview, setCsvPreview] = useState(null);
   const [csvMessage, setCsvMessage] = useState('');
   const set = (k) => (ev) => { setF({ ...f, [k]: ev.target.value }); setMsg(''); };
+
+  useEffect(() => {
+    if (!edit) return undefined;
+    const frame = requestAnimationFrame(() => editFormRef.current?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    }));
+    return () => cancelAnimationFrame(frame);
+  }, [edit]);
 
   const ids = useMemo(() => Object.keys(data.people).filter((id) => {
     const person = data.people[id];
@@ -178,7 +188,7 @@ export default function People({ params, open }) {
         <select value={cls} onChange={(event) => { setCls(event.target.value); setSearch(''); setCsvPreview(null); startEdit(''); }}>
           {classes.map((classId) => <option key={classId} value={classId}>{className(data, classId)}</option>)}
         </select></div>}
-      {canSrv && <div key={`${cls}-${edit || 'new'}`} className="card interaction-transition people-edit-form">
+      {canSrv && <div ref={edit ? editFormRef : null} key={`${cls}-${edit || 'new'}`} className="card interaction-transition people-edit-form">
         <h2>{edit ? 'تعديل بيانات' : 'إضافة اسم'}</h2>
         {msg && <p className="note validation-message" role="status">{msg}</p>}
         <div className="row">

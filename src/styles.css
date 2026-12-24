@@ -211,6 +211,7 @@ button:not(:disabled):active,label.g:active{animation:app-button-tap .32s ease-o
 .offline-indicator{display:inline-flex;align-items:center;border-radius:20px;padding:4px 8px;background:var(--badbg);color:var(--bad);font-size:.68rem;font-weight:700}
 .offline-banner{margin:0 0 12px;padding:9px 12px;border:1px solid var(--bad);border-radius:10px;background:var(--badbg);color:var(--bad);font-size:.86rem}
 .people-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:8px}
+.people-edit-form,.profile-editor-card{scroll-margin-top:16px}
 .people-toolbar h2{margin-bottom:3px}
 .people-tools{display:grid;grid-template-columns:minmax(180px,1fr) minmax(130px,.75fr);align-items:end;gap:10px;flex:0 1 440px;min-width:0}
 .people-tools>*{min-width:0}
@@ -318,6 +319,7 @@ button:not(:disabled):active,label.g:active{animation:app-button-tap .32s ease-o
   .nc small{font-size:.72rem}
   main .tw>table:not(.at){min-width:520px}
   .people-toolbar{display:grid;gap:8px;margin-bottom:12px}
+  .people-edit-form,.profile-editor-card{scroll-margin-top:calc(84px + env(safe-area-inset-top,0px))}
   .people-toolbar h2{margin-bottom:4px}
   .people-tools{grid-template-columns:minmax(0,1fr) minmax(125px,.7fr);gap:8px}
   .people-search{margin:0;max-width:none}
