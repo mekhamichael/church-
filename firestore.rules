@@ -75,13 +75,14 @@ service cloud.firestore {
 
     function validAttendance(recordId, data) {
       return data.keys().hasAll(['date', 'classId', 'marks']) &&
-        data.keys().hasOnly(['date', 'classId', 'marks', 'closed']) &&
+        data.keys().hasOnly(['date', 'classId', 'marks', 'closed', 'finalized']) &&
         data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
         data.classId is string && data.classId.size() > 0 &&
         recordId == data.date + '_' + data.classId &&
         data.marks is map && data.marks.size() <= 500 &&
         data.marks.values().hasOnly(['p', 'a', 'e', '']) &&
-        data.get('closed', false) is bool;
+        data.get('closed', false) is bool &&
+        data.get('finalized', false) is bool;
     }
 
     match /meta/status {

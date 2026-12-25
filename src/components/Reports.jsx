@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { Empty, Sel, Tbl } from '../ui.jsx';
-import { held, status, missN, rosterItems, sortedClasses, className } from '../logic.js';
+import { held, status, currentMissDates, rosterItems, sortedClasses, className, isAttendanceDateRecorded } from '../logic.js';
 import { cairoToday, fmt, fmtY, MON, monthLabel, saveFile } from '../utils.js';
 import { CHURCH_NAME } from '../branding.js';
 
@@ -33,7 +33,12 @@ function FollowupRow({ item, count, saved, onSave, index, assignees, currentUser
   const today = cairoToday();
   const overdue = dueDate && dueDate < today && status0 !== 'resolved';
   return <tr className={overdue ? 'followup-overdue' : ''}>
-    <td>{index + 1}</td><td className="n">{item.name}</td><td>{item.className}</td><td>{RL(item.role)}</td><td>{count}</td><td>{item.phone || '—'}</td>
+    <td>{index + 1}</td><td className="n">{item.name}</td><td>{item.className}</td><td>{RL(item.role)}</td><td>{count}</td>
+    <td className="followup-absence-dates">
+      {item.absenceDates?.length
+        ? <div className="followup-date-list">{item.absenceDates.map((date, dateIndex) => <span className="followup-date-chip" key={`${date}-${dateIndex}`}>{dateIndex > 0 && '، '}{date}</span>)}</div>
+        : '—'}
+    </td><td>{item.phone || '—'}</td>
     <td><select aria-label={`حالة متابعة ${item.name}`} value={status0} onChange={(e) => setStatus(e.target.value)}>
       {Object.entries(FOLLOWUP_STATUS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></td>
@@ -48,7 +53,7 @@ function FollowupRow({ item, count, saved, onSave, index, assignees, currentUser
 
 function FollowupTable({ items, followups, onSave, assignees, currentUsername }) {
   return <div className="tw"><table className="followup-table">
-    <thead><tr>{['م', 'الاسم', 'الفصل', 'الفئة', 'غياب متتابع', 'موبايل ولي الأمر', 'حالة المتابعة', 'المسؤول', 'موعد المتابعة', 'النتيجة المختصرة', 'حفظ'].map((x) => <th key={x}>{x}</th>)}</tr></thead>
+    <thead><tr>{['م', 'الاسم', 'الفصل', 'الفئة', 'غياب متتابع', 'تواريخ الغياب', 'موبايل ولي الأمر', 'حالة المتابعة', 'المسؤول', 'موعد المتابعة', 'النتيجة المختصرة', 'حفظ'].map((x) => <th key={x}>{x}</th>)}</tr></thead>
     <tbody>{items.map(({ it, c }, index) => <FollowupRow key={it.id} index={index} item={{ ...it, className: it.className }} count={c} saved={followups[`${it.cls}_${it.id}`]} onSave={onSave} assignees={assignees.filter((user) => user.role === 'admin' || user.classId === it.cls)} currentUsername={currentUsername} />)}</tbody>
   </table></div>;
 }
@@ -57,6 +62,10 @@ export default function Reports({ params }) {
   const { data, me, isAdmin, canSrv, saveFollowup } = useApp();
   const [S, setS] = useState({ rep: params.rep || 'sheet', rc: 'all', role: 'all', fm: '', rf: '', rt: '', af: '', th: '2', mo: String(new Date().getMonth() + 1) });
   const up = (p) => setS((s) => ({ ...s, ...p }));
+  useEffect(() => {
+    document.body.classList.add('report-screen');
+    return () => document.body.classList.remove('report-screen');
+  }, []);
   if (!Object.keys(data.classes).length) return <Empty>لا توجد فصول بعد.</Empty>;
 
   const att = data.att, r = S.rep;
@@ -69,14 +78,15 @@ export default function Reports({ params }) {
   if (fm !== 'all' && !mths.includes(fm)) fm = 'all';
   const sm = fm === 'all' ? mths[mths.length - 1] : fm;
   const wk = all.filter((d) => d >= rf && d <= rt && (fm === 'all' || d.slice(0, 7) === fm));
-  const recd = all.filter((d) => Object.keys(data.classes).some((c) => att[d + '_' + c]));
+  const recd = all.filter((d) => Object.keys(data.classes).some((c) => isAttendanceDateRecorded(att[d + '_' + c], d)));
   const afd = all.includes(S.af) ? S.af : recd[recd.length - 1] || all[all.length - 1];
   const cls = isAdmin ? S.rc : me.classId;
   const rl = canSrv && r !== 'log' ? S.role : (canSrv ? 'all' : 'm');
   const mine = (withS) => rosterItems(data, { cls, withServants: withS });
   let its = mine(canSrv);
   if (rl !== 'all') its = its.filter((x) => x.role === rl);
-  const sts = (d, it) => status(att, d, it);
+  const followupOptions = [['2', 'جمعتين أو أكثر'], ['3', '٣ جمعات أو أكثر'], ['4', '٤ جمعات أو أكثر']];
+  const sts = (d, it) => isAttendanceDateRecorded(att[d + '_' + it.cls], d) ? status(att, d, it) : '';
   const clsT = isAdmin ? (S.rc === 'all' ? 'كل الفصول' : className(data, S.rc)) : className(data, me.classId);
   const rolT = rl === 'all' ? 'الخدام والمخدومين' : rl === 'm' ? 'المخدومين' : 'الخدام';
   const perT = fm === 'all' ? (wk.length ? `${fmtY(wk[0])} إلى ${fmtY(wk[wk.length - 1])}` : '') : monthLabel(fm);
@@ -149,15 +159,23 @@ export default function Reports({ params }) {
     });
     n = rows.length; body = <Tbl head={['م', 'الاسم', 'الفصل', 'الفئة', 'حضور', 'غياب', 'اعتذار', 'غير مسجل', 'النسبة']} rows={rows} />;
   } else if (r === 'follow') {
-    const nn = +S.th; title = 'قائمة الافتقاد'; per = `غياب ${nn} جمعات متتالية أو أكثر`;
-    const rs = []; its.forEach((it) => { const c = missN(att, it, all); if (c >= nn) rs.push({ it, c }); });
+    const nn = Math.max(2, Math.min(4, Number(S.th) || 2));
+    const thresholdLabel = followupOptions.find(([value]) => Number(value) === nn)?.[1] || 'جمعتين أو أكثر';
+    title = 'قائمة الافتقاد'; per = `حد الافتقاد الحالي: ${thresholdLabel}`;
+    const rs = []; its.forEach((it) => {
+      const absenceDates = currentMissDates(att, it, all);
+      const c = absenceDates.length;
+      if (c >= nn) {
+        rs.push({ it, c, absenceDates: absenceDates.map((date) => fmtY(date)) });
+      }
+    });
     rs.sort((a, b) => b.c - a.c);
     const rows = rs.map((x, i) => [i + 1, x.it.name, className(data, x.it.cls), RL(x.it.role), x.c, x.it.phone]);
     n = rows.length;
     const assignees = Object.entries(data.users).filter(([, user]) => !user.off && user.role !== 'admin').map(([username, user]) => ({ username, name: user.name, role: user.role, classId: user.classId }));
     if (isAdmin) assignees.unshift({ username: me.username, name: `${me.name} (أمين الخدمة)`, role: 'admin', classId: '' });
-    body = <><FollowupTable items={rs.map(({ it, c }) => ({ it: { ...it, className: className(data, it.cls) }, c }))} followups={data.followups || {}} onSave={saveFollowup} assignees={assignees} currentUsername={me.username} />
-      <p className="note">تُحسب الغيابات المسجلة فورًا. المعتذر والخانات غير المسجلة لا تدخل في عداد الغياب المتتابع.</p></>;
+    body = <><FollowupTable items={rs.map(({ it, c, absenceDates }) => ({ it: { ...it, className: className(data, it.cls), absenceDates }, c }))} followups={data.followups || {}} onSave={saveFollowup} assignees={assignees} currentUsername={me.username} />
+      <p className="note">الجمعة الحالية تظل «جاري الرصد» ولا تُضاف غياباتها للافتقاد قبل اعتماد كشفها. الخانات غير المسجلة لا تُحسب غيابًا؛ والحضور المسجل يقطع تتابع الغياب، والمعتذر لا يُحسب غيابًا.</p></>;
   } else if (r === 'dir') {
     title = 'دليل الأسماء';
     const rows = its.map((it, i) => [i + 1, it.name, className(data, it.cls), RL(it.role), it.phone, it.birth ? fmtY(it.birth) : '']);
@@ -207,7 +225,7 @@ export default function Reports({ params }) {
             {fm === 'all' && <><Sel label="من" v={rf || ''} on={(v) => up({ rf: v })} o={dopt} /><Sel label="إلى" v={rt || ''} on={(v) => up({ rt: v })} o={dopt} /></>}
           </>}
           {r === 'absent' && <Sel label="الجمعة" v={afd || ''} on={(v) => up({ af: v })} o={[...dopt].reverse()} />}
-          {r === 'follow' && <Sel label="غاب آخر" v={S.th} on={(v) => up({ th: v })} o={[['2', 'جمعتين أو أكثر'], ['3', '٣ جمعات أو أكثر'], ['4', '٤ جمعات أو أكثر']]} />}
+          {r === 'follow' && <Sel label="عدد الجمعات المتتالية" v={String(Math.max(2, Math.min(4, Number(S.th) || 2)))} on={(v) => up({ th: v })} o={followupOptions} />}
           {r === 'bday' && <Sel label="الشهر" v={S.mo} on={(v) => up({ mo: v })} o={MON.map((m, i) => [String(i + 1), m])} />}
         </div>
         <div className="row report-actions">

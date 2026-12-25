@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { Avatar, Empty } from '../ui.jsx';
-import { held, status, missN, rosterItems, sortedClasses, className } from '../logic.js';
+import { held, status, missN, rosterItems, sortedClasses, className, isAttendanceDateRecorded } from '../logic.js';
 import { cairoToday, fmtY, monthLabel, MON } from '../utils.js';
 
 function InstallAppButton() {
@@ -34,7 +34,7 @@ export default function Dashboard({ go }) {
   const att = data.att;
   const all = held(data.cfg);
   const visibleClasses = isAdmin ? Object.keys(data.classes) : [me.classId];
-  const rd = all.filter((d) => visibleClasses.some((c) => att[d + '_' + c]));
+  const rd = all.filter((d) => visibleClasses.some((c) => isAttendanceDateRecorded(att[d + '_' + c], d)));
   const last = rd.length ? rd[rd.length - 1] : null;
   const its = rosterItems(data, { cls: isAdmin ? 'all' : me.classId });
   const stu = its.filter((x) => x.role === 'm'), srv = its.filter((x) => x.role === 's');

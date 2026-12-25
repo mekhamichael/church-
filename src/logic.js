@@ -1,3 +1,5 @@
+import { cairoToday } from './utils.js';
+
 // منطق الحضور والتقويم (جمعات فقط)
 export function fridays(start) {
   const out = [];
@@ -15,6 +17,8 @@ export function fridays(start) {
 export const held = (cfg) => fridays(cfg.start).filter((d) => !cfg.off.includes(d));
 export const marksOf = (att, d, c) => att[d + '_' + c]?.marks || {};
 export const status = (att, d, it) => marksOf(att, d, it.cls)[it.id] || '';
+export const isAttendanceDateRecorded = (record, date, today = cairoToday()) =>
+  !!record && (date !== today || (record.closed === true && record.finalized === true));
 export const className = (data, id) => data.classes[id]?.name || '';
 export const isFixedClassName = (name) => {
   const normalized = String(name || '').normalize('NFKC').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[\u064B-\u065F\u0670\s]/g, '');
@@ -34,18 +38,19 @@ export const sortedClasses = (data) =>
     return classRank(nameA) - classRank(nameB) || nameA.localeCompare(nameB, 'ar');
   });
 
-// آخر عدد جمعات متتالية غاب فيها (من آخر جمعة سُجّل فيها حضور الفصل)
-export function missN(att, it, all) {
-  const w = all.filter((d) => att[d + '_' + it.cls]);
-  let c = 0;
+// تواريخ تتابع الغياب الحالي للشخص. الجمعة الحالية لا تُحسب قبل اعتماد كشفها.
+export function currentMissDates(att, it, all) {
+  const w = all.filter((d) => isAttendanceDateRecorded(att[d + '_' + it.cls], d));
+  const dates = [];
   for (let i = w.length - 1; i >= 0; i--) {
-    const record = att[w[i] + '_' + it.cls];
     const value = status(att, w[i], it);
-    if (value === 'a') { c++; continue; }
+    if (value === 'a') { dates.push(w[i]); continue; }
+    if (value === '') continue;
     break;
   }
-  return c;
+  return dates;
 }
+export const missN = (att, it, all) => currentMissDates(att, it, all).length;
 
 // قائمة الأسماء الموحدة: المخدومين + الخدام (حسابات وأسماء بدون حساب)
 export function rosterItems(data, { cls = 'all', withServants = true } = {}) {

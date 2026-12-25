@@ -107,7 +107,7 @@ export default function Attendance() {
         <div className="row" style={{ alignItems: 'center' }}>
           <span className="cnt">يوم الجمعة {fmtY(date)}{off ? ' · إجازة، لا تُحسب في الأسابيع المتتالية' : ''}</span>
           {isAdmin && <button className="g" onClick={() => setCfg({ off: off ? data.cfg.off.filter((d) => d !== date) : [...data.cfg.off, date] })}>{off ? 'إلغاء الإجازة' : 'جعلها إجازة'}</button>}
-          {!off && <span className={`chip ${closed ? 'ok' : 'exc'}`}>{closed ? 'كشف معتمد' : 'كشف مفتوح'}</span>}
+          {!off && <span className={`chip ${closed ? 'ok' : 'exc'}`}>{closed ? 'كشف معتمد' : 'جاري الرصد'}</span>}
           {!off && canSrv && !closed && totals.n === 0 && totalRows.length > 0 && <button className="b" onClick={() => closeAttendance(date, cls, true)}>اعتماد كشف الحضور</button>}
           {!off && canSrv && !closed && totals.n > 0 && <span className="note">سجّل حالة كل الأسماء قبل اعتماد الكشف.</span>}
           {!off && isAdmin && closed && <button className="g" onClick={() => window.confirm('إعادة فتح الكشف للتعديل؟ ستظهر التنبيهات بعد اعتماده مرة أخرى.') && closeAttendance(date, cls, false)}>إعادة فتح للتعديل</button>}

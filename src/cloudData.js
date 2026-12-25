@@ -251,7 +251,7 @@ export async function closeCloudAttendance(date, classId, closed) {
     const snap = await transaction.get(recordRef);
     if (!snap.exists()) throw new Error('Create the attendance record before finalizing it.');
     if ((snap.data().closed === true) === !!closed) return;
-    transaction.update(recordRef, { closed: !!closed });
+    transaction.update(recordRef, { closed: !!closed, finalized: !!closed });
     transaction.set(auditRef, {
       date, classId, actorUid: auth.currentUser.uid,
       action: closed ? 'finalize' : 'reopen', changes: [], createdAt: serverTimestamp(),
@@ -428,6 +428,7 @@ export async function importCloudBackup(source, currentProfile, blankData) {
   }));
   const att = Object.fromEntries(Object.entries(raw.att || {}).map(([id, record]) => [id, {
     date: record.date, classId: record.classId, marks: { ...(record.marks || {}) }, closed: record.closed === true,
+    ...(record.finalized === true ? { finalized: true } : {}),
   }]));
   const incoming = {
     ...blankData,

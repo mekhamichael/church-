@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { hash, passwordSalt, uid, verifyHash } from './utils.js';
+import { cairoToday, hash, passwordSalt, uid, verifyHash } from './utils.js';
 import { auth, cloudEnabled } from './firebase.js';
 import { CHURCH_NAME } from './branding.js';
 import { isFixedClassName } from './logic.js';
@@ -40,6 +40,7 @@ const defStart = () => {
 const blank = () => ({ users: {}, classes: {}, people: {}, privatePeople: {}, att: {}, followups: {}, audit: [], cfg: { start: defStart(), off: [], org: CHURCH_NAME } });
 function normalizeImportedData(source) {
   const base = blank();
+  const today = cairoToday();
   const privatePeople = {};
   const people = Object.fromEntries(Object.entries(source.people || {}).map(([id, person]) => {
     const privateInfo = source.privatePeople?.[id] || person || {};
@@ -57,12 +58,18 @@ function normalizeImportedData(source) {
       ...Object.entries(next.people).filter(([, person]) => person.classId === record.classId && person.archived !== true).map(([id]) => id),
       ...Object.entries(next.users).filter(([, user]) => user.classId === record.classId && user.role !== 'admin' && !user.off).map(([id]) => id),
     ];
-    const complete = record.closed === undefined && ids.length > 0 && ids.every((id) => ['p', 'a', 'e'].includes(record.marks?.[id]));
+    const isToday = record.date === today;
+    const finalizationEvent = isToday && Array.isArray(source.audit)
+      ? source.audit.find((event) => event.date === record.date && event.classId === record.classId && event.action === 'finalize')
+      : null;
+    const finalizedToday = !isToday || !!finalizationEvent;
+    const complete = !isToday && record.closed === undefined && ids.length > 0 && ids.every((id) => ['p', 'a', 'e'].includes(record.marks?.[id]));
     return [key, {
       date: record.date,
       classId: record.classId,
       marks: isPlainRecord(record.marks) ? record.marks : {},
-      closed: record.closed === true || complete,
+      closed: (record.closed === true && finalizedToday) || complete,
+      ...((record.finalized === true || finalizationEvent) ? { finalized: true } : {}),
     }];
   }));
   return next;
@@ -272,7 +279,7 @@ export function AppProvider({ children }) {
       if (cloudEnabled) await closeCloudAttendance(date, cls, closed);
       setData((d) => {
         const event = { id: uid(), date, classId: cls, actorUid: session, action: closed ? 'finalize' : 'reopen', changes: [], createdAt: new Date().toISOString() };
-        return { ...d, att: { ...d.att, [key]: { ...d.att[key], date, classId: cls, closed: !!closed } },
+        return { ...d, att: { ...d.att, [key]: { ...d.att[key], date, classId: cls, closed: !!closed, finalized: !!closed } },
           audit: cloudEnabled ? d.audit : [event, ...d.audit].slice(0, 200) };
       });
     }),
@@ -299,7 +306,7 @@ export function AppProvider({ children }) {
     }),
     migrateLegacyAttendance: () => run(async () => {
       const migrations = Object.entries(data.att).filter(([key, record]) => {
-        if (!record || record.closed !== undefined) return false;
+        if (!record || record.closed !== undefined || record.date === cairoToday()) return false;
         const ids = [
           ...Object.entries(data.people).filter(([, person]) => person.classId === record.classId && person.archived !== true).map(([id]) => id),
           ...Object.entries(data.users).filter(([, user]) => user.classId === record.classId && user.role !== 'admin' && !user.off).map(([id]) => id),
@@ -308,7 +315,7 @@ export function AppProvider({ children }) {
       });
       for (const [key, record] of migrations) {
         if (cloudEnabled) await closeCloudAttendance(record.date, record.classId, true);
-        setData((d) => ({ ...d, att: { ...d.att, [key]: { ...d.att[key], closed: true } } }));
+        setData((d) => ({ ...d, att: { ...d.att, [key]: { ...d.att[key], closed: true, finalized: true } } }));
       }
       return migrations.length;
     }),
